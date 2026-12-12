@@ -5,7 +5,7 @@ Usage:
   python index_slides.py <slides.pdf> <out_dir> [--zoom 3]
 
 Writes to <out_dir>:
-  slide_map.json        PDF page -> printed number ("N / M" footer, else a bare number at the bottom; null if none); paste into audit.json sources.slides.slide_map
+  slide_map.json        PDF page -> printed number ("N / M" footer, else a bare number in the bottom 20%; null if none); paste into audit.json sources.slides.slide_map
   slides_text.txt       text of every page, headed by its PDF page and printed number
   render/p<NN>.png      only the pages that need looking at (see below)
 and prints a one-line summary per rendered page.
@@ -30,8 +30,8 @@ def main(pdf, out, zoom):
         t = p.get_text()
         nums = re.findall(r"\b(\d{1,3})\s*/\s*(\d{1,3})\b", t)
         if nums: printed = int(nums[-1][0])
-        else:  # footer with a bare number: last integer word in the bottom 15% of the page
-            foot = [w for w in p.get_text("words") if re.fullmatch(r"\d{1,3}", w[4]) and w[1] > p.rect.height * 0.85]
+        else:  # footer with a bare number: last integer word in the bottom 20% of the page
+            foot = [w for w in p.get_text("words") if re.fullmatch(r"\d{1,3}", w[4]) and w[1] > p.rect.height * 0.8]
             printed = int(sorted(foot, key=lambda w: (w[1], w[0]))[-1][4]) if foot else None
         smap[str(i)] = printed
         ink = sum(is_ink(d) for d in p.get_drawings())

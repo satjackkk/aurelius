@@ -225,6 +225,7 @@ def render(F, N, A, folder):
         s = segs[c]; q = s["quote"]
         if s.get("format") == "latex": q = f"${q}$"
         elif s.get("format") == "diagram": q = f"*(diagram)* {q}"
+        elif s.get("format") == "code" and "\n" not in q: q = f"`{q}`"  # one-line handwritten code stays inline
         return f"~~{q}~~" if strike else q
 
     def callout(f, pad):
@@ -249,7 +250,7 @@ def render(F, N, A, folder):
             if "line" in it:
                 L = it["line"]; ids = L.get("claims", []); n += 1
                 bullet = f"{n}." if ordered else "-"
-                code_claims = [c for c in ids if segs[c].get("format") == "code"]
+                code_claims = [c for c in ids if segs[c].get("format") == "code" and "\n" in segs[c]["quote"]]
                 parts = [claim_text(c, by_claim.get(c, {}).get("verdict") == "incorrect") for c in ids if c not in code_claims]
                 seps = L.get("seps") or [" "] * max(len(parts) - 1, 0)
                 text = parts[0] if parts else ""
