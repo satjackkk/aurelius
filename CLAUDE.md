@@ -29,7 +29,7 @@ Each input week folder holds:
 - **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aurelius_access`. Only outputs go in `data\`.
 - **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
 - **One week = one run = one page.** A week with several lectures (3A, 3B) is processed as one lecture folder.
-- **Python on Windows:** `pdfimages` isn't installed, so extract embedded images with PyMuPDF (`page.get_images()` and `doc.extract_image(xref)`). `pdftotext` is available. `PYTHONUTF8=1` is set in `.claude/settings.json`; keep it.
+- **Python on Windows:** transcribe-notes' `prepare.py` does all PDF extraction with PyMuPDF (`pdfimages` isn't installed). `PYTHONUTF8=1` is set in `.claude/settings.json`; keep it.
 
 ## Naming
 

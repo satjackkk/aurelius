@@ -9,7 +9,7 @@ description: Transcribe one lecture's notes PDF (handwriting plus slide and code
 
 **You never correct, improve, complete, explain or judge the notes.** That covers grammar, abbreviations, terminology, facts, missing words and unfinished sentences. A wrong note is transcribed wrong. The one exception is a plain typo in an ordinary word (rule 9), which you replace.
 
-**No review stage.** The user does not check the transcription. The only thing you ever ask them about is a word you could not read; nothing else you are unsure of is raised with them.
+**Questions.** The only thing you ever ask the user about is a word you could not read; nothing else you are unsure of is raised with them. Whether the user then reviews the transcription is the workspace's call, not this skill's.
 
 **Out of scope:** auditing, building `slides.json`, quizzes, summaries, writing to the Obsidian vault.
 
@@ -19,13 +19,14 @@ Work in one lecture folder: the one the workspace gives you, else `<COURSE>/w<NN
 
 ```
 <COURSE>/w<NN>/
-├── notes.json        ← this skill's output
+├── prep/             ← from scripts/prepare.py: prep.md, overview, footers.png, shots/, crops/
+├── spec.json         ← what you write: the transcription in compact form (references/spec.md)
+├── notes.json        ← built from spec.json by scripts/build_notes.py
 ├── notes_review.md   ← readable listing, rendered by the validator
-└── images/           ← screenshots from the notes PDF
+└── images/           ← screenshots, copied and named by build_notes.py
 ```
 
-Schema: `references/schema.md` (v1.8). Read it before the first write of a session. Misread fixes keep a file's version; only a fresh transcription, a re-scan or a code upgrade (below) writes v1.8.
-Validator: `scripts/validate_notes.py`. Run it after **every** write.
+Scripts (run with the workspace's Python): `prepare.py` (inputs), `build_notes.py` (spec → notes.json, then validates), `validate_notes.py` (run after **every** write to notes.json).
 
 ## Step 0: read state first (always)
 
@@ -34,24 +35,25 @@ All state is in `notes.json`, never in the chat. Check whether one exists for th
 | File state | What you do |
 |---|---|
 | Missing | **Fresh transcription** (below). |
-| `status: "needs_input"` | Ask only for the unreadable words still open. Do not re-transcribe. |
-| `status: "final"` | **Misread fixes or re-scan only.** Never run a fresh transcription over it. If the user insists on starting over, they must say so explicitly; then write the new file under a new name and leave the old one. |
+| `status: "needs_input"` | Ask only for the unreadable words still open. Do not re-transcribe. Read `references/followups.md`. |
+| `status: "final"` | **Misread fixes or re-scan only** (`references/followups.md`). Never run a fresh transcription over it; `build_notes.py` refuses to. If the user insists on starting over, they must say so explicitly; then write the new file under a new name and leave the old one. |
 
 ## Fresh transcription
 
 ### 1. Prepare the inputs
 - Ask for course and week if not obvious.
-- **Several notes PDFs** for one lecture folder (e.g. one per lecture of a combined week): treat them as one set of notes, in file-name order. Number `raw_pages` straight on across the files, and set `source.file` to the file names joined with ` + `.
-- `pdfimages -list` then `pdfimages -png` to pull embedded screenshots at full resolution. Name them `w<NN>_s<printed slide no>_<short_name>.png`, or `w<NN>_code_<name>.png` for code: all lowercase, underscores for spaces, two-digit week (`w04`). Save to `images/`. Read each slide's footer number from the image.
-- Note-app exports are often **one very long page**. Get each image's position on the page (PyMuPDF `page.get_image_info()`), render a small overview to plan the regions, then render each block of handwriting at high zoom (PyMuPDF `get_pixmap(clip=...)`) before reading it. Never transcribe handwriting from a downscaled full-page view.
-- Typed text: take it from the PDF text layer (`pdftotext`).
-- If `slides.json` exists, load it. If not, carry on and leave every `slide` empty.
+- Run `python scripts/prepare.py <lecture folder> <notes.pdf> [more.pdf …]`. Several notes PDFs for one lecture folder (one per lecture of a combined week) are one set of notes: pass them in file-name order; pages are numbered straight on.
+- Read `prep/prep.md`, then look at `overview_pN.png` (ink blocks boxed red, screenshots green), `footers.png` (printed slide numbers) and **every** crop in `prep/crops/`. Each ink block is one pen colour; its colour is the region's `ink`.
+- Never transcribe handwriting from the overview. If a crop cuts a word or is too small to read, re-render it: `python scripts/prepare.py crop <notes.pdf> <page> x0 y0 x1 y1 [--zoom 3]` (coordinates from prep.md).
+- **Only paths in prep.md are the user's ink.** A highlight or circle that appears in a screenshot but is not listed as an ink block, mark or long stroke on it is printed in the slide itself: it is not `non_text_ink`.
+- Typed text comes from the "Typed text" list in prep.md. Code screenshots are read from `prep/shots/`, never from a crop.
+- If `slides.json` exists, load it. If not, leave every `slide` empty.
 
-### 2. Pass 1: raw text (`raw_pages`)
-For each page, split the handwriting into **regions**: one region per contiguous block of writing, usually the cluster around one screenshot, one free-standing block, or one heading. Number regions in reading order (top to bottom, then left to right). Write each region's text line by line, **exactly as written, typos included**.
+### 2. Pass 1: raw text (`regions` in spec.json)
+Split the handwriting into **regions**: usually one per ink block, split further where one block holds separate clusters (the writing around one screenshot, one free-standing block, one heading). Number regions in reading order (top to bottom, then left to right). Write each region's text line by line, **exactly as written, typos included**.
 
-### 3. Pass 2: segments
-Walk the page in reading order and emit segments.
+### 3. Pass 2: segments (`items` in spec.json)
+Walk the page in reading order and list every screenshot and claim. The spec format is in `references/spec.md`; `build_notes.py` fills in ids, positions, sources and the derived flags.
 
 **Screenshots** (`type: "screenshot"`): anything pasted in, not written by the user. Pick one `kind` per screenshot:
 
@@ -119,43 +121,21 @@ Walk the page in reading order and emit segments.
    - a word you are unsure you read correctly (that's `uncertain_word`, rule 4)
    When in doubt, leave it.
 
-## 4. Validate and report
+## 4. Build, validate and report
 
 ```
-python scripts/validate_notes.py <lecture folder>/notes.json --md <lecture folder>/notes_review.md [--slides slides.json]
+python scripts/build_notes.py <lecture folder>
 ```
-Fix every schema error before reporting. For `python` code the validator also parses each `code_text` (joined along `continues`) without running it. A parse failure is usually your misreading (a lost indent, a missed bracket): look at the image again and fix the transcription. Only if the screenshot itself really contains the error, keep it as shown and add a `code_syntax` flag saying what is wrong in the original.
+It builds notes.json, copies the screenshots and runs the validator. Fix every error in spec.json and rerun. For `python` code the validator also parses each `code_text` (joined along `continues`) without running it. A parse failure is usually your misreading (a lost indent, a missed bracket): look at the image again and fix the transcription. Only if the screenshot itself really contains the error, keep it as shown and add a `code_syntax` flag saying what is wrong in the original.
 
-Then set the status yourself:
-
-- No `unclear_word` flags → `status: "final"`.
-- Any `unclear_word` flags → `status: "needs_input"`.
+The status is set for you: `needs_input` while any `unclear_word` flag remains, else `final`.
 
 Report in chat, briefly:
 1. Counts (claims, screenshots, and how many claims are `ai` and will be skipped by the auditor) and the topics.
 2. **Unreadable words**, if any: claim ID, the quote with `[unclear]`, your candidates, and one question.
 3. Offer `notes_review.md` if they want to see the full transcription. Do not paste the claims.
-4. **Deliver the files**, unless the workspace already keeps the lecture folder for the user: `notes.json`, `notes_review.md`, and `images/` as one zip (`<COURSE>-W<NN>_images.zip`). After a misread fix or re-scan, deliver the updated `notes.json` again.
+4. **Deliver the files** only if the workspace doesn't keep the lecture folder: `notes.json`, `notes_review.md` and `images/` as one zip.
 
-## Unreadable words and misreads
+## Follow-ups
 
-The user tells you an unreadable word ("65 is strategies"), or volunteers that something was misread ("claim-5 says methods", "you missed a note after claim-3: …", "claim-9 isn't on the page"). Apply it; don't ask follow-up questions about other claims.
-
-**Allowed:** an `[unclear]` the user can read, a misread word, a missed note, a segment that isn't on the page, a wrong split, anchor or context, a typo fix the user points out (rule 9's limits still apply), and untagged typed claims the user says aren't AI ("claims 49–64 are from the textbook"): set those claims to `source: "external"`, and change nothing else. Don't add a tag to the raw text yourself. A tag always wins: to change a tagged block, the user edits the tag in the note app and re-scans.
-
-**Not allowed:** changing what the notes say. If the user asks for a content change ("make claim-23 say Principle", "reword claim-31 so it makes sense"), don't apply it. Say in one line that `notes.json` records what's written, and that they can change it in their note app and re-scan the page, or leave it for the auditor to flag.
-
-1. Save a copy of the current file as `notes_prev.json`.
-2. For an unreadable word or misread, apply the change to **both** the raw region text and the claim (`original` too, if it has one), so the substring rule still holds. Remove the flag it resolves.
-3. New claim → next ID, `position` between its neighbours (renumber positions if needed, never IDs). Delete → move ID to `retired_ids`.
-4. Run the validator with `--prev notes_prev.json`.
-5. Show only the changed lines.
-6. When no `unclear_word` flags remain, set `status: "final"`.
-
-## Re-scan of a page
-
-Transcribe the new page into a scratch file, then match its claims to the existing claims on that page by content. Show the user the proposed mapping (kept / changed / new / removed) and wait for confirmation before changing `notes.json`. Matched claims keep their IDs.
-
-**Upgrading an older file to v1.8 (code text).** Not a re-scan: the claims are not touched. For every `kind: "code"` screenshot, add `code_text`, `language` and `continues` from its image in `images/`, following **Code screenshots**. Save `notes_prev.json` first, set `schema_version` to `1.8`, validate with `--prev`, and report only the code screenshots changed. An `[unclear]` in code sets `status` back to `needs_input`.
-
-**Adding tags or sources to an older file** is a re-scan: the user adds any `SRC:` tags in the note app and re-exports. Match the claims as above, split regions at the tags, give every claim a `source`, add code text (above), and write the file as v1.8.
+Unreadable words the user answers, misreads, re-scans and upgrades of older files: `references/followups.md`.
