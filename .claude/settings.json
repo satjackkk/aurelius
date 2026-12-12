@@ -4,7 +4,7 @@
   },
   "permissions": {
     "allow": [
-      "Read(//c/Users/Admin/OneDrive - The University of Sydney (Students)/aureliusaccess/**)",
+      "Read(//c/Users/Admin/OneDrive - The University of Sydney (Students)/aurelius_access/**)",
       "Read(//c/Users/Admin/Documents/Obsidian Vault/**)",
       "Edit(//c/Users/Admin/Documents/Obsidian Vault/**)",
       "Edit(data/**)",
@@ -13,7 +13,7 @@
       "Bash(pdftotext *)"
     ],
     "deny": [
-      "Edit(//c/Users/Admin/OneDrive - The University of Sydney (Students)/aureliusaccess/**)"
+      "Edit(//c/Users/Admin/OneDrive - The University of Sydney (Students)/aurelius_access/**)"
     ]
   }
 }

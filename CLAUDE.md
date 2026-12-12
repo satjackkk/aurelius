@@ -7,7 +7,7 @@ transcribe → audit → final notes → publish to the vault.
 
 | What | Where | Access |
 |---|---|---|
-| Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aureliusaccess\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
+| Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
 | Obsidian vault | `C:\Users\Admin\Documents\Obsidian Vault\<COURSE>\` | write only the published page, its attachments and archive |
 | Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
@@ -19,7 +19,7 @@ Each input week folder holds:
 ## Rules
 
 - **I start every run.** Only process the course and week named in my message ("SOFT2201 w04", "COMP2022 week 3"). Never process other weeks you notice, even unprocessed ones. Never set up scheduled tasks, watchers or loops.
-- **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aureliusaccess`. Only outputs go in `data\`.
+- **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aurelius_access`. Only outputs go in `data\`.
 - **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
 - **One week = one run = one page.** A week with several lectures (3A, 3B) is processed as one lecture folder.
 - **Python on Windows:** `pdfimages` isn't installed, so extract embedded images with PyMuPDF (`page.get_images()` and `doc.extract_image(xref)`). `pdftotext` is available. `PYTHONUTF8=1` is set in `.claude/settings.json`; keep it.
@@ -35,7 +35,7 @@ All file and folder names Aurelius writes are **lowercase, with underscores for 
 ## Starting a run
 
 1. Parse the course (uppercase) and week (`w<NN>`) from my message.
-2. If `aureliusaccess\<COURSE>\w<NN>\` doesn't exist, stop and say so. That also catches typos.
+2. If `aurelius_access\<COURSE>\w<NN>\` doesn't exist, stop and say so. That also catches typos.
 3. Check the week:
    - **No PDF in `notes\`:** stop and say so.
    - **Several PDFs in `notes\`:** transcribe them in file-name order as one set of notes.
