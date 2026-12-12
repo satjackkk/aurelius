@@ -1,0 +1,80 @@
+# Aurelius — study agent
+
+Aurelius turns one week of my handwritten lecture notes into a checked study page in Obsidian:
+transcribe → audit → final notes → publish to the vault.
+
+## Paths
+
+| What | Where | Access |
+|---|---|---|
+| Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aureliusaccess\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
+| Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
+| Obsidian vault | `C:\Users\Admin\Documents\Obsidian Vault\<COURSE>\` | write only the published page, its attachments and archive |
+| Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
+
+Each input week folder holds:
+- `notes\`: my iPad notes PDF(s)
+- `resources\`: Canvas downloads (slides PDFs, annotated slides, transcripts)
+
+## Rules
+
+- **I start every run.** Only process the course and week named in my message ("SOFT2201 w04", "COMP2022 week 3"). Never process other weeks you notice, even unprocessed ones. Never set up scheduled tasks, watchers or loops.
+- **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aureliusaccess`. Only outputs go in `data\`.
+- **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
+- **One week = one run = one page.** A week with several lectures (3A, 3B) is processed as one lecture folder.
+- **Python on Windows:** `pdfimages` isn't installed, so extract embedded images with PyMuPDF (`page.get_images()` and `doc.extract_image(xref)`). `pdftotext` is available. `PYTHONUTF8=1` is set in `.claude/settings.json`; keep it.
+
+## Naming
+
+All file and folder names Aurelius writes are **lowercase, with underscores for spaces**. The only uppercase part is the course code. Weeks are always two digits (`w04`).
+- Outputs: `notes.json`, `notes_review.md`, `audit.json`, `audit_v2.json`, `SOFT2201_w04.md`, `slides_index\4a\`
+- Vault page: `w04_<topic>.md`. Build the topic from the first deck's main title: drop punctuation and apostrophes, spaces become `_` ("CFG's part 2" → `cfgs_part_2`). For two lectures, use `<a>_and_<b>` if that's 6 words or fewer, else the first topic alone.
+- Citations inside notes stay readable: `4A p.12`.
+- Never rename my input files or my older vault notes.
+
+## Starting a run
+
+1. Parse the course (uppercase) and week (`w<NN>`) from my message.
+2. If `aureliusaccess\<COURSE>\w<NN>\` doesn't exist, stop and say so. That also catches typos.
+3. Check the week:
+   - **No PDF in `notes\`:** stop and say so.
+   - **Several PDFs in `notes\`:** transcribe them in file-name order as one set of notes.
+   - **No slides PDF in `resources\`:** stop, because the audit needs them.
+   - **No transcript:** carry on.
+4. Create `data\<COURSE>\w<NN>\` if missing.
+5. Work out where the run is from the files in that folder (below), and continue from there.
+
+## Pipeline and resume
+
+The files in the lecture folder are the progress record. Nothing is remembered between sessions.
+
+| Lecture folder state | Next step |
+|---|---|
+| No `notes.json` | **Transcribe** (transcribe-notes) |
+| `notes.json` with `status: "needs_input"` | Ask me only for the unreadable words still open, then continue |
+| `notes.json` final, and this run just transcribed it | **Pause.** Tell me to check `notes_review.md` and fix misreads. Continue only when I say so |
+| `notes.json` final, no audit | **Audit** (audit-notes), against every slides PDF in `resources\` |
+| Latest audit older than `notes.json` | Re-audit, which writes `audit_vN.json` |
+| Audit done, no `<COURSE>_w<NN>.md`, or the page is older than the latest audit | **Final notes** (final-notes) |
+| Page rendered but not yet in the vault, or newer than the vault copy | **Publish** (below) |
+| Everything up to date | Say so, and link the vault page |
+
+- **Pause once**, after the first transcription. After that, audit → final notes → publish run without stopping.
+- **A fix flows downstream.** Any change to `notes.json` (a misread fix or re-scan) makes the audit and page stale: re-audit, rebuild the page, republish.
+
+## Publish to Obsidian
+
+1. **New course in the vault:** if `Obsidian Vault\<COURSE>\` doesn't exist, ask me once before creating it.
+2. **Archive the old page:** if a page for this week already exists (`w<NN>_*.md`), move it to `<COURSE>\archive\w<NN>_<topic>_<yyyy>_<mm>_<dd>.md`, using today's date. Never overwrite a page, because I may have edited it.
+3. **Copy the new page** to `<COURSE>\w<NN>_<topic>.md`, and its `attachments\` files to `<COURSE>\attachments\w<NN>\`. Obsidian finds embedded images by file name, and the names are already unique.
+4. **Report:** which audit was used, the counts, and the vault path.
+
+## Skills
+
+The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes. This repo is their only copy.
+- **One-off use:** I may ask for a single step ("just audit COMP2022 w11"). Do only that step; don't force the whole pipeline.
+- **Changes:** edit the skills here and commit, so git keeps their history.
+
+## Planned, not built
+
+Quiz builder, cheatsheet summariser, a vault backup to Google Drive, and cloud runs. `data\` is never pushed, so a cloud run won't have past notes.

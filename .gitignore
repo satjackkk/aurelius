@@ -1,0 +1,6 @@
+# study outputs stay on this PC only, never pushed
+data/
+.venv/
+__pycache__/
+*.pyc
+.claude/settings.local.json
