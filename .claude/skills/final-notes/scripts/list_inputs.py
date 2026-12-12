@@ -4,7 +4,7 @@
 Usage: python list_inputs.py <lecture folder>"""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from render_final import latest_audit
+from final_io import latest_audit
 
 folder = sys.argv[1]
 N = json.load(open(os.path.join(folder, "notes.json")))
