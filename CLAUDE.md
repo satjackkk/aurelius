@@ -3,13 +3,20 @@
 Aurelius turns one week of my handwritten lecture notes into a checked study page in Obsidian:
 transcribe → audit → final notes → publish to the vault.
 
+## Mode
+
+**mode: test**
+
+- **test:** the vault root is `C:\Users\Admin\Documents\Obsidian Vault\Test\`. Publish only there, and never touch my real course folders. Say "(test mode)" when reporting where a page went.
+- **live:** the vault root is `C:\Users\Admin\Documents\Obsidian Vault\`. Switch only when I say Aurelius is live: change the line above and commit.
+
 ## Paths
 
 | What | Where | Access |
 |---|---|---|
 | Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
-| Obsidian vault | `C:\Users\Admin\Documents\Obsidian Vault\<COURSE>\` | write only the published page, its attachments and archive |
+| Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive |
 | Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
 
 Each input week folder holds:
@@ -64,7 +71,7 @@ The files in the lecture folder are the progress record. Nothing is remembered b
 
 ## Publish to Obsidian
 
-1. **New course in the vault:** if `Obsidian Vault\<COURSE>\` doesn't exist, ask me once before creating it.
+1. **New course in the vault:** if `<vault root>\<COURSE>\` doesn't exist, ask me once before creating it.
 2. **Archive the old page:** if a page for this week already exists (`w<NN>_*.md`), move it to `<COURSE>\archive\w<NN>_<topic>_<yyyy>_<mm>_<dd>.md`, using today's date. Never overwrite a page, because I may have edited it.
 3. **Copy the new page** to `<COURSE>\w<NN>_<topic>.md`, and its `attachments\` files to `<COURSE>\attachments\w<NN>\`. Obsidian finds embedded images by file name, and the names are already unique.
 4. **Report:** which audit was used, the counts, and the vault path.
