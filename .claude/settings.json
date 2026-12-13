@@ -14,6 +14,12 @@
     ],
     "deny": [
       "Edit(//c/Users/Admin/OneDrive - The University of Sydney (Students)/aurelius_access/**)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "PowerShell(git push*)",
+      "Bash(git remote*)",
+      "PowerShell(git remote*)"
     ]
   }
 }

@@ -29,6 +29,7 @@ Each input week folder holds:
 - **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aurelius_access`. Only outputs go in `data\`.
 - **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
 - **One week = one run = one page.** A week with several lectures (3A, 3B) is processed as one lecture folder.
+- **Git:** history lives in `.git` here; the remote is the private repo `satjackkk/aurelius` on my personal GitHub, never the uni account. **Ask me before every push**, saying which commits will go up, and wait for my yes. `.claude/settings.json` also makes every `git push` prompt me. `data\` is never committed.
 - **Python on Windows:** transcribe-notes' `prepare.py` does all PDF extraction with PyMuPDF (`pdfimages` isn't installed). `PYTHONUTF8=1` is set in `.claude/settings.json`; keep it.
 
 ## Naming
