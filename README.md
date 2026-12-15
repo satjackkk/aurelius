@@ -1,0 +1,103 @@
+# Aurelius
+
+Aurelius turns one week of handwritten lecture notes into a checked study page in Obsidian:
+
+**transcribe → audit → final notes → publish**
+
+It runs in the Claude desktop app (Code tab) with this folder open. You start every run yourself; nothing runs on a schedule.
+
+## Quick start
+
+1. Put the week's files in the input folder (below).
+2. In the Code tab, type the course and week:
+   > SOFT2201 w04
+3. Aurelius transcribes your notes, then **pauses**. Check `notes_review.md`, tell it about any misread words, then say **continue**.
+4. It audits, builds the page and publishes it to the vault, then reports the counts and where the page went.
+
+## Inputs (read only)
+
+```
+OneDrive - The University of Sydney (Students)\aurelius_access\
+└── <COURSE>\
+    └── w<NN>\
+        ├── notes\       your iPad notes PDF(s)
+        └── resources\   Canvas downloads: slides PDF(s), transcript (optional)
+```
+
+- At least one notes PDF and one slides PDF are needed; a transcript is optional.
+- A week with two lectures (4A, 4B): put both slides PDFs (and both notes PDFs, if separate) in the same week folder. It becomes one page.
+- Aurelius never changes, moves or renames anything here.
+
+## What you can say
+
+| You say | What happens |
+|---|---|
+| `SOFT2201 w04` | Runs (or resumes) the whole pipeline for that week |
+| `continue` | Carries on after the transcription pause |
+| `claim-12 says "method", not "methods"` | Fixes a misread, then re-audits and rebuilds the page |
+| `just audit COMP2022 w11` | Runs only that one step |
+| `move claim-8 under "Structure"` | Changes the page layout and re-renders it |
+| `add an example for the Command pattern` | Adds a short code example, marked as agent-generated |
+
+Aurelius only asks you about words it can't read. It never rewrites your notes: wrong notes stay on the page, struck through, with the correction from the slides under them.
+
+## Resuming
+
+The files in the week's output folder are the progress record, so you can stop at any point and come back later: type the course and week again and it carries on from where it stopped. If everything is already done, it says so and links the page.
+
+Any fix to the notes (a misread, a re-scanned page) makes the audit and page out of date; Aurelius redoes both and republishes.
+
+## Outputs
+
+Working files go to `data\<COURSE>\w<NN>\` in this folder. They're ignored by git and never pushed.
+
+| File | What it is |
+|---|---|
+| `notes_review.md` | Readable transcription: check this at the pause |
+| `notes.json` | The transcription |
+| `audit.md` / `audit.json` | Incorrect, imprecise and missing points, with slide citations |
+| `<COURSE>_w<NN>.md` | The study page before publishing |
+
+The published page goes to `<vault>\<COURSE>\w<NN>_<topic>.md`, its images to `<COURSE>\attachments\w<NN>\`. An older page for the same week is moved to `<COURSE>\archive\` with today's date, never overwritten.
+
+## Test mode
+
+`CLAUDE.md` says `mode: test`, so pages go to `Obsidian Vault\Test\` and your real course folders aren't touched. To go live, tell Aurelius "Aurelius is live"; it switches the vault root and commits the change.
+
+## Naming
+
+Everything Aurelius writes is lowercase with underscores; only the course code is uppercase. Weeks are two digits (`w04`). Citations read `4A p.12`.
+
+## Setup (once per PC)
+
+```powershell
+py -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+`.claude\settings.json` sets `PYTHONUTF8=1` and the folder permissions. Keep it.
+
+## Repo layout
+
+```
+aurelius\
+├── CLAUDE.md          the agent's instructions (paths, rules, pipeline)
+├── README.md          this file
+├── .claude\
+│   ├── settings.json  permissions; every git push asks for approval
+│   └── skills\        transcribe-notes, audit-notes, final-notes
+├── requirements.txt   Python packages (PyMuPDF)
+└── data\              outputs (ignored by git)
+```
+
+To change how a step works, edit its skill in `.claude\skills\` and commit. The tag `pre-refactor` marks the skills before the script restructure.
+
+## Git
+
+- Remote: the private repo `satjackkk/aurelius` on the personal GitHub account.
+- Aurelius asks before every push and says which commits will go up.
+- `data\` and anything from your notes stay off GitHub.
+
+## Planned
+
+Quiz builder, cheatsheet summariser, vault backup to Google Drive, cloud runs.
