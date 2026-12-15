@@ -110,7 +110,7 @@ def footer_sheet(shots, folder, path):
     W, H = 520, 90
     doc = pymupdf.open(); page = doc.new_page(width=W + 120, height=H * len(rows))
     for n, (sid, pm) in enumerate(rows):
-        clip = pymupdf.Rect(pm.width * 0.6, pm.height * 0.72, pm.width, pm.height * 0.95)
+        clip = pymupdf.Rect(pm.width * 0.6, pm.height * 0.72, pm.width, pm.height)  # to the bottom edge: some decks print the number in the corner
         tmp = pymupdf.open(); tp = tmp.new_page(width=pm.width, height=pm.height); tp.insert_image(tp.rect, pixmap=pm)
         piece = tp.get_pixmap(clip=clip)
         page.insert_text((6, n * H + H / 2), sid, fontsize=16)
