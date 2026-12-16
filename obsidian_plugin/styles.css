@@ -25,3 +25,5 @@
 .aurelius-quiz .aq-feedback { display: flex; flex-direction: column; gap: 8px; }
 .aurelius-quiz .aq-why-box { width: 100%; min-height: 56px; }
 .aurelius-quiz .aq-feedback p, .aurelius-quiz .aq-code pre { margin: 0; }
+.aurelius-quiz .aq-context { background: var(--background-secondary); border-radius: 8px; padding: 8px 12px; font-size: 0.95em; }
+.aurelius-quiz .aq-context p { margin: 0.2em 0; }

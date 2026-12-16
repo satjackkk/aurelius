@@ -17,6 +17,7 @@ interface Version {
   level: "easy" | "medium" | "hard";
   skill: "understand" | "apply" | "solve" | "debug";
   status: "active" | "flagged" | "retired";
+  context?: string;
   stem: string;
   code: { language: string; text: string } | null;
   options: Option[];
@@ -215,6 +216,10 @@ class ReviewView extends MarkdownRenderChild {
     if (concept.weak) pill(meta, "weak spot", "aq-pill-warn");
     if (version.agent_solved) pill(meta, "agent-solved", "aq-pill-warn");
 
+    if (version.context) {
+      const ctxEl = screen.createDiv({ cls: "aq-context" });
+      MarkdownRenderer.render(this.plugin.app, version.context, ctxEl, this.notePath, this);
+    }
     screen.createDiv({ cls: "aq-stem", text: version.stem });
     if (version.code) {
       const codeEl = screen.createDiv({ cls: "aq-code" });

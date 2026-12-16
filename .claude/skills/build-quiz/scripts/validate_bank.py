@@ -21,6 +21,13 @@ RECALL_STEM = re.compile(
     r"\bnotes?\b|what is (the )?(term|name|word)\b|which (term|word|name|statement)\b|"
     r"according to the (slides?|lecture)|(on|from|in) the slides?\b|what did the (slides?|lecture) (say|call|name)",
     re.I)
+DEPENDENT_STEM = re.compile(
+    r"\b(continuing|as before|as above|same (app|example|machine|setup|design)|previous (question|proof|example)|"
+    r"(first|second|other) proof|the slides?'s?\b|the naive \w+ design|the rule of thumb|to fix the \w+ problem)",
+    re.I)
+# named things a stem uses that must be defined in the version's context or code:
+# languages (L_Diag), calls (size()), CamelCase classes (InsertCommand)
+NAMED = re.compile(r"\bL_[\w-]+|\b[A-Za-z_][\w.]*\(\)|\b[A-Z][a-z]+[A-Z]\w*")
 _CITE = r"((\d+[A-Za-z]? )?pp?\.\d+(–\d+)?|T\d+ Q\d+[a-z]?)"
 CITE_RE = re.compile(rf"^{_CITE}(, {_CITE})*$")
 
@@ -179,6 +186,20 @@ def main():
                 err(f"{vid}: empty stem")
             elif RECALL_STEM.search(stem):
                 err(f"{vid}: stem looks like a recall question (term, slide wording or notes): {RECALL_STEM.search(stem).group(0)!r}")
+            context = v.get("context") or ""
+            if not isinstance(context, str):
+                err(f"{vid}: context must be a string")
+                context = ""
+            for text in (stem, context):
+                m = DEPENDENT_STEM.search(text)
+                if m:
+                    err(f"{vid}: depends on something not shown ({m.group(0)!r}); put the setup in 'context'")
+            code_text = (v.get("code") or {}).get("text", "") if isinstance(v.get("code"), dict) else ""
+            defined = context + "\n" + code_text
+            for name in sorted(set(NAMED.findall(stem))):
+                base = name.rstrip("()").split(".")[-1]
+                if base not in defined:
+                    err(f"{vid}: stem uses {name!r}, which isn't defined in its context or code")
             if v.get("agent_solved") and source != "tutorial":
                 err(f"{vid}: agent_solved is only for tutorial concepts")
             cite = v.get("cite", "")

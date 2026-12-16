@@ -41,6 +41,7 @@ v0.2 (2026-12-16): questions come from the slides and tutorials and test underst
           "skill": "solve",                   // understand | apply | solve | debug (what it tests)
           "status": "active",                 // active | flagged | retired
           "added": "2026-12-16",
+          "context": "Directory sums its children's sizes; File returns its own size.",  // setup shown above the stem, or ""
           "stem": "What does this print?",
           "code": { "language": "python", "text": "…", "run": true },   // shown with the question; run: the validator executes it
           "verify": null,                     // hidden Python whose stdout is the answer (for calculations without shown code)
@@ -71,6 +72,7 @@ When `code.run` is true (shown code) or `verify` is set (hidden code), the valid
 - **Versions per active concept:** lecture ≥1 easy, ≥1 medium, ≥1 hard; weak ≥2 easy, ≥1 medium, ≥1 hard; tutorial ≥1 medium, ≥1 hard and only `solve`/`debug`.
 - **Mix:** at least half of the bank's active versions are `solve` or `debug`.
 - **No recall questions:** a stem may not ask for a term or name, a slide's statement or wording, or mention notes.
+- **Self-contained:** every named thing a stem uses (a language like `L_Diag`, a call like `size()`, a class like `InsertCommand`) is defined in the version's `context` or `code`; neither stem nor context may lean on another question or the slides' example ("continuing", "the same app", "the second proof", "the rule of thumb").
 - Each version: a stem, 4 options, exactly 1 correct, no duplicates, a `why` on every option, no "all/none/both of the above".
 - Executed answers as above.
 - With `--prev`: every earlier concept and version id is still there, earlier versions are unchanged (except `status`), retired concepts stay retired, new concept numbers come after the old ones.
