@@ -1,100 +1,101 @@
 ---
 name: build-quiz
-description: Build or update one lecture week's multiple-choice quiz bank (quiz_bank.json) from its study page, latest audit and any tutorial sheets, for the Aurelius quiz plugin's spaced-repetition reviews. Only rebuilds the concepts whose page section changed. Use when the user asks to build, update or refresh a week's quiz, add a tutorial to a quiz, or after a study page is published.
+description: Build or update one lecture week's multiple-choice quiz bank (quiz_bank.json) from the lecture's slide text and tutorial questions, for the Aurelius quiz plugin's spaced-repetition reviews. Questions test understanding and problem-solving, never memory of notes or slide wording. Use when the user asks to build, update or refresh a week's quiz, add a tutorial to a quiz, or after a study page is published.
 ---
 
-# build-quiz (v0.1)
+# build-quiz (v0.2)
 
-**Job:** turn one published week into concepts with several MCQ versions each, in `quiz_bank.json`. The Obsidian plugin grades, schedules and picks; you only write questions. Design: `docs/quiz_design.md` at the repo root.
+**Job:** turn one week's slides and tutorials into concepts, each with several MCQ versions, in `quiz_bank.json`. The Obsidian plugin grades, schedules and picks; you only write questions. Design: `docs/quiz_design.md` at the repo root.
 
-**Token economy is part of the job.** Read only what `bank_status.py` says needs work. Never reread slide or notes PDFs: the study page and the audit already hold the checked content.
+**What a good question is:** the kind an exam asks. It makes the user *use* the idea: explain why it works, apply it to a new case, calculate or trace a result, or find the flaw in a worked solution. **Never** ask for a term or name, what a slide says, which statement is "correct per the slides", or anything about the user's notes. A definition is only ever tested by applying it.
 
-**Out of scope:** transcribing, auditing, the study page, publishing (the agent's publish step copies the bank to the vault), and the answer log.
+**Token economy:** read only what `bank_status.py` prints. Never reread PDFs: the audit already extracted the slide text.
+
+**Out of scope:** transcribing, auditing, the study page, publishing (the agent's publish step copies the bank to the vault), the answer log.
 
 ## Files
 
 ```
-<COURSE>/w<NN>/                    ← the lecture folder
-├── <COURSE>_w<NN>.md              ← input: the study page (final-notes)
-├── audit.json / audit_vN.json     ← input: the latest audit
-├── tutorials/<name>.txt           ← extracted tutorial text (extract_tutorial.py)
-├── quiz_bank.json                 ← this skill's output
-└── quiz_bank_prev.json            ← the previous bank, saved before every change
+<COURSE>/w<NN>/                         ← the lecture folder
+├── slides_index/slides_text.txt        ← input: slide text by slide number (one deck; or slides_index/4a/, 4b/)
+├── tutorials/<name>.txt                ← input: extracted tutorial text (extract_tutorial.py)
+├── audit.json / audit_vN.json          ← input: which ideas the user got wrong (weak flags only)
+├── <COURSE>_w<NN>.md                   ← input: study page headings (links only)
+├── quiz_bank.json                      ← this skill's output
+└── quiz_bank_prev.json                 ← the previous bank, saved before every change
 ```
 
-Schema: `references/bank_schema.md` (v0.1). Read it before the first write of a session.
-Scripts (run from the repo root with `.venv\Scripts\python`): `scripts/bank_status.py`, `scripts/extract_tutorial.py`, `scripts/validate_bank.py`.
+Schema: `references/bank_schema.md` (v0.2). Read it before the first write of a session.
+Scripts (from the repo root, with `.venv\Scripts\python`): `scripts/bank_status.py`, `scripts/extract_tutorial.py`, `scripts/validate_bank.py`.
 
 ## Step 0: what needs work
 
 ```
 python scripts/bank_status.py <lecture folder> --tutorials <input week folder>/tutorials --text
 ```
+It prints the slides not yet in a concept (all of them on a first build), concepts whose slides changed, audit items not yet placed, new tutorials, and the study page headings.
 
-| Status | What you do |
+| Situation | What you do |
 |---|---|
-| No bank | First build: every section is `new`. |
-| `unchanged` | Nothing. Don't open those concepts. |
-| `new` | Write concepts for it, or add it to `skipped_sections` with a reason. |
-| `changed` | Compare with its concepts. Wording only → update the concept's `section.hash`, keep the versions. Meaning changed → retire its versions, write new ones (new version ids, same concept id), set `level_reset` to today. Idea gone → retire the concept. |
-| `skipped-changed` | Look again: write concepts, or refresh the skip's hash. |
-| `gone` | Retire the concept (`status: retired`, id into `retired_ids`). |
-| Tutorial `new`/`changed` | Extract it (below), then write tutorial concepts. Changed: retire the old tutorial versions that no longer match. |
+| No bank, or an older schema | First build: every slide is new. Save any old bank as `quiz_bank_prev.json` only if its ids must carry on. |
+| Slides not in any concept | Write concepts for them, or add them to `skipped_slides` with a reason (title, outline, admin, "questions?" slides). |
+| A concept's slides changed | Compare: wording only → clear its `slides_hash` and refill. Meaning changed → retire its versions, write new ones (same concept id, new version ids), set `level_reset` to today. |
+| Only audit items to place (a republish after a notes fix) | Add them to the right concepts' `findings`/`gaps`, set `weak`, and add versions if a newly weak concept needs 2 easy. No other changes. |
+| Tutorial new/changed | Extract it (Step 3), then write tutorial concepts. |
 
 If the bank exists, copy it to `quiz_bank_prev.json` before changing anything.
 
 ## Step 1: concepts
 
-A concept is one testable idea: a definition, a distinction, a mechanism, a proof step, a pattern's structure. A section gives 0–3 concepts.
+A concept is one idea the slides teach that can be tested by using it: a definition in action, a mechanism, a proof technique, a pattern's structure and trade-offs, an algorithm. Usually a run of 2–6 slides.
 
-- Take content only from the page: the user's notes, the audit corrections ("Correct per source"), the "From the slides" gap boxes, and the typed-out code. **No facts from your own knowledge.** Don't base an answer key on an "AI notes (not audited)" or "Agent generated" box alone.
-- Where the user's note was wrong, the corrected version is the answer, never the user's.
-- **Cover every audit finding** (except `cannot_verify`) **and every gap** with at least one concept; list them in `findings` / `gaps`. Those concepts are `weak: true`.
-- Skip sections with nothing to test (a lone slide image, the user's own unanswered questions); give the reason.
-- New concept ids continue after the highest existing number. Titles are short names ("Decidable languages").
+- **Content comes only from the slide text** (and tutorials). No facts from your own knowledge in answer keys. Distractors may be common misconceptions.
+- Give each concept its `slides` (numbers) and `deck`, and a `link` to the nearest study page heading (from the printed list), or `null`.
+- **Weak flags:** list in `findings`/`gaps` every audit item about the concept's idea; set `weak: true` for those. Every audit item must be placed. The audit tells you *where the user is shaky*: aim more and harder versions there, and use the misconception as a wrong option, phrased as a claim about the subject. Never quote or mention the user's notes.
+- New concept ids continue after the highest existing number.
 
 ## Step 2: versions
 
-Per concept: **3 versions (easy, medium, hard); weak concepts 4 (2 easy, medium, hard).**
+Per concept: **3 versions (easy, medium, hard); weak concepts 4 (2 easy, medium, hard).** Each version has a **skill**:
 
-| Level | Tests |
+| Skill | Asks |
 |---|---|
-| easy | Recognise: the definition, the right term, which thing has the property |
-| medium | Apply or distinguish: this example, which of two similar ideas, what follows |
-| hard | Reason: an edge case, combining two ideas, tracing code, spotting the flaw in an argument |
+| understand | why it works, what breaks without it, what a change would do |
+| apply | use the idea on a new case: is this string in L, which pattern fits, which class changes |
+| solve | several steps: calculate, trace code, run an undo sequence, build or complete an argument |
+| debug | the flaw in a worked solution, proof or design (yours, not the user's notes) |
 
-Writing rules:
-- The stem stands alone: no "according to the slides", no "as in your notes". It can be answered without seeing the page.
-- 4 options, 1 correct. Wrong options are plausible: a common mix-up, a near-miss, the right idea applied to the wrong thing. Same grammar and roughly the same length as the correct one, so length gives nothing away.
-- **Use the user's own mistake** as a wrong option where the audit has one, marked `from_finding`.
-- No "all/none of the above", no "both A and B". Use "Which is NOT…" rarely, with NOT in capitals.
-- Every option gets a one-sentence `why`: why it's right, or exactly what is wrong with it.
-- Versions of one concept test it from different angles, not the same question reworded.
-- Code: put it in `code` (typed from the page's code blocks), never in the stem. Keep it short.
-- `cite` the slides the idea comes from (`p.15`, `4A p.12`), as the page and audit cite them.
-- Writing rules from no-ai-slop apply to stems and explanations: plain, concrete, no filler.
+- **Levels are difficulty:** easy = one step; medium = a new scenario; hard = several steps.
+- **At least half of the bank's versions are solve or debug.** Prefer new examples over the slides' own: new class names, new strings, new trees.
+- **Executed answers:** whenever the answer is a program's output or a calculation Python can do, set `code.run: true` (shown code) or `verify` (hidden code that prints the answer), and give every option an `output`. The validator runs it; only the correct option may match. Keep code short and runnable on its own (define any classes it uses).
+- 4 options, 1 correct. Wrong options are plausible: a common mix-up, an off-by-one, the right idea applied to the wrong part, a reversed direction. Similar length and grammar to the correct one.
+- No "all/none of the above", no "both A and B".
+- Every option gets a one-sentence `why`: why it's right, or exactly what's wrong.
+- Versions of one concept come at it from different angles, not the same question reworded.
+- `cite` the slides (`p.15`, `pp.29–30`, `4A p.12`).
+- Plain, concrete wording (no-ai-slop): no filler, no "it is important to note".
 
 ## Step 3: tutorials
 
 ```
 python scripts/extract_tutorial.py <input week folder>/tutorials/<file>.pdf <lecture folder>
 ```
-Read the `.txt` (and any page images it lists). Add the file to `tutorials` with its hash (`bank_status.py` shows it as new until then; use `bank_lib.file_hash`) and `has_solutions`.
+Read the `.txt` (and any page images it lists). Add the file to `tutorials` with its hash (`bank_lib.file_hash`) and `has_solutions`.
 
-- One concept per tutorial question (or per part, if the parts test different ideas): `source: tutorial`, `tutorial: {id, question}`, `links` to the lecture concepts it practises. `section` may be null.
-- Open problems become MCQs on their key steps: which approach works, what the next step is, what's wrong with an attempt, what the result is.
-- Versions: at least 1 medium and 1 hard.
-- With solutions: the answer key comes from them. Without: work it out carefully and set `agent_solved: true` on those versions.
-- A tutorial added after the bank exists changes nothing else: no page sections, no other concepts.
+- One concept per tutorial question (or per part, if the parts test different ideas): `source: tutorial`, `tutorial: {id, question}`, `links` to the lecture concepts it practises, `slides: []`.
+- Versions are all `solve` or `debug`, at least 1 medium and 1 hard: which approach works, the next step, the result, the flaw in an attempt.
+- With solutions: the key comes from them. Without: work it out carefully and set `agent_solved: true`.
+- A tutorial added after the bank exists changes nothing else.
 
-## Step 4: validate and report
+## Step 4: hashes, validate, report
 
 ```
+python scripts/bank_status.py <lecture folder> --fill-hashes
 python scripts/validate_bank.py <lecture folder> [--prev <lecture folder>/quiz_bank_prev.json]
 ```
-Fix every error and rerun. Read the warnings; fix giveaways (a correct option much longer than the rest).
+Fix every error and rerun. Fix giveaway warnings.
 
-Report in one or two lines: `quiz bank: N kept, N updated, N new, N retired` (concepts), the number of weak and tutorial concepts, and any `agent_solved` versions. Don't paste questions.
+Report in one or two lines: `quiz bank: N kept, N updated, N new, N retired` (concepts), the skill mix (solve/debug share), weak and tutorial counts, any `agent_solved` versions. Don't paste questions.
 
 ## Refresh (not built yet)
 

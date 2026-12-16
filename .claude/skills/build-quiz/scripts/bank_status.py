@@ -2,9 +2,13 @@
 
 Usage:
   python bank_status.py <lecture folder> [--tutorials <input week folder>\\tutorials] [--text]
-      Per page section: new / changed / unchanged / skipped / skipped-changed / gone, with concept ids.
-      Per tutorial file: new / changed / unchanged.
-      --text also prints the text of every section that needs work, and the audit findings and gaps.
+      Slides: which are new (in no concept), changed (concept hash differs), or fine.
+      Weak flags: audit findings and gaps not yet listed by a concept.
+      Tutorials: new / changed / unchanged files.
+      --text also prints the text of the slides that need work, the audit items (for weak flags only)
+      and the study page headings (for links).
+  python bank_status.py <lecture folder> --fill-hashes
+      Write slides_hash / hash into concepts and skipped_slides that don't have one yet.
   python bank_status.py --scan --data <data root> --access <aurelius_access root>
       Every built bank whose week has a tutorial file not yet in the bank. Reads file dates and hashes only.
 """
@@ -13,7 +17,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from bank_lib import BANK_FILE, file_hash, latest_audit, load_json, page_file, page_sections  # noqa: E402
+from bank_lib import (BANK_FILE, file_hash, latest_audit, load_json, load_slides, page_file,  # noqa: E402
+                      page_sections, save_json, slides_hash)
 
 
 def tutorial_status(bank, tut_dir):
@@ -39,11 +44,28 @@ def scan(data_root, access_root):
         print("No new tutorials.")
 
 
+def fill_hashes(folder):
+    path = folder / BANK_FILE
+    bank, decks = load_json(path), load_slides(folder)
+    n = 0
+    for c in bank.get("concepts", []):
+        if c.get("source") == "lecture" and c.get("slides") and not c.get("slides_hash"):
+            c["slides_hash"] = slides_hash(decks, c.get("deck", ""), c["slides"])
+            n += 1
+    for s in bank.get("skipped_slides", []):
+        if not s.get("hash"):
+            s["hash"] = slides_hash(decks, s.get("deck", ""), s.get("slides", []))
+            n += 1
+    save_json(path, bank)
+    print(f"Filled {n} hash(es).")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder", nargs="?")
     ap.add_argument("--tutorials")
     ap.add_argument("--text", action="store_true")
+    ap.add_argument("--fill-hashes", action="store_true")
     ap.add_argument("--scan", action="store_true")
     ap.add_argument("--data")
     ap.add_argument("--access")
@@ -51,60 +73,79 @@ def main():
     if a.scan:
         scan(a.data, a.access)
         return 0
-
     folder = Path(a.folder)
-    page = page_file(folder)
-    if not page:
-        print("No study page yet: run final-notes first.")
+    if a.fill_hashes:
+        fill_hashes(folder)
+        return 0
+
+    decks = load_slides(folder)
+    if not decks:
+        print("No slides_index/**/slides_text.txt: the audit's slide index is missing.")
         return 1
     bank_path = folder / BANK_FILE
     bank = load_json(bank_path) if bank_path.exists() else None
-    sections = page_sections(page.read_text(encoding="utf-8"))
-    print(f"Page: {page.name}   Bank: {'none (first build)' if not bank else BANK_FILE + ', built ' + bank.get('built', '?')}")
+    if bank and bank.get("schema_version") != "0.2":
+        print(f"Bank is schema {bank.get('schema_version')}: rebuild it from scratch as v0.2.")
+        bank = None
+    print(f"Bank: {'none (first build)' if not bank else BANK_FILE + ', built ' + bank.get('built', '?')}")
 
-    concepts = [c for c in (bank or {}).get("concepts", []) if c.get("status") == "active" and c.get("section")]
-    skipped = {(s["topic"], s["heading"]): s for s in (bank or {}).get("skipped_sections", [])}
-    todo, seen = [], set()
-    print("\nSections:")
-    for s in sections:
-        key = (s["topic"], s["heading"])
-        seen.add(key)
-        mine = [c for c in concepts if (c["section"]["topic"], c["section"]["heading"]) == key]
-        if mine:
-            st = "unchanged" if all(c["section"]["hash"] == s["hash"] for c in mine) else "changed"
-        elif key in skipped:
-            st = "skipped" if skipped[key].get("hash") == s["hash"] else "skipped-changed"
-        else:
-            st = "new"
-        ids = ", ".join(c["id"] for c in mine)
-        print(f"  [{st:15}] {s['hash']}  {s['topic']} > {s['heading']}" + (f"   ({ids})" if ids else ""))
-        if st in ("new", "changed", "skipped-changed"):
-            todo.append((st, s))
+    concepts = [c for c in (bank or {}).get("concepts", []) if c.get("status") == "active" and c.get("source") == "lecture"]
+    covered = {d: set() for d in decks}
+    changed = []
     for c in concepts:
-        key = (c["section"]["topic"], c["section"]["heading"])
-        if key not in seen:
-            print(f"  [gone           ] {c['id']}  {key[0]} > {key[1]}  → retire")
+        d = c.get("deck", "")
+        covered.setdefault(d, set()).update(c.get("slides", []))
+        if c.get("slides_hash") != slides_hash(decks, d, c.get("slides", [])):
+            changed.append(c)
+    for s in (bank or {}).get("skipped_slides", []):
+        d = s.get("deck", "")
+        covered.setdefault(d, set()).update(s.get("slides", []))
+        if s.get("hash") != slides_hash(decks, d, s.get("slides", [])):
+            print(f"  skipped slides {s.get('slides')} changed: look again")
+    todo = {d: sorted(set(sl) - covered[d]) for d, sl in decks.items()}
+
+    print("\nSlides:")
+    for d, sl in decks.items():
+        name = d or "(main deck)"
+        print(f"  {name}: {len(sl)} slides, {len(todo[d])} not in any concept or skip"
+              + (f": {todo[d]}" if todo[d] and bank else ""))
+    for c in changed:
+        print(f"  [changed] {c['id']} {c['title']} (slides {c['slides']}): rebuild its versions")
+
+    audit_path = latest_audit(folder)
+    audit = load_json(audit_path) if audit_path else {"findings": [], "gaps": []}
+    listed_f = {f for c in concepts for f in c.get("findings", [])}
+    listed_g = {g for c in concepts for g in c.get("gaps", [])}
+    open_f = [f for f in audit.get("findings", []) if f.get("verdict") != "cannot_verify" and f["id"] not in listed_f]
+    open_g = [g for g in audit.get("gaps", []) if g["rank"] not in listed_g]
+    print(f"\nWeak flags: {len(open_f)} finding(s) and {len(open_g)} gap(s) not listed by a concept"
+          + (f" (audit: {audit_path.name})" if audit_path else " (no audit)"))
 
     tuts = tutorial_status(bank, a.tutorials)
     if tuts:
         print("\nTutorials:")
         for name, st in tuts:
-            print(f"  [{st:15}] {name}")
+            print(f"  [{st:9}] {name}")
 
     if a.text:
-        for st, s in todo:
-            print(f"\n=== [{st}] {s['topic']} > {s['heading']}  (hash {s['hash']})\n{s['text']}")
-        audit_path = latest_audit(folder)
-        if audit_path:
-            audit = load_json(audit_path)
-            print(f"\n=== Audit: {audit_path.name}")
-            for f in audit.get("findings", []):
-                ev = ", ".join(e.get("ref", "") for e in f.get("evidence", []))
-                print(f"- {f['id']} [{f.get('verdict')}] claims {', '.join(f.get('claim_ids', []))}: \"{f.get('quote', '')}\"")
-                print(f"    correct per source: {f.get('correct_per_source', '')}  ({ev})")
-            for g in audit.get("gaps", []):
+        for d, sl in decks.items():
+            need = set(todo[d]) | {n for c in changed if c.get("deck", "") == d for n in c.get("slides", [])}
+            for n in sorted(need):
+                print(f"\n=== slide {(d + ' ') if d else ''}{n}\n{sl[n]}")
+        if open_f or open_g:
+            print("\n=== Audit items (for weak flags only; never question content)")
+            for f in open_f:
+                ev = ", ".join(e.get("ref", "") for e in f.get("evidence", []) if e.get("ref", "").startswith("p"))
+                print(f"- {f['id']} [{f.get('verdict')}] ({ev}): {f.get('correct_per_source', '')}")
+            for g in open_g:
                 print(f"- gap {g['rank']} ({', '.join(g.get('slides', []))}): {g.get('summary', '')}")
-    print(f"\n{len(todo)} section(s) need work; "
+        page = page_file(folder)
+        if page:
+            print("\n=== Study page headings (for links)")
+            for s in page_sections(page.read_text(encoding="utf-8")):
+                print(f"- {s['topic']} > {s['heading']}")
+    total = sum(len(v) for v in todo.values()) + sum(len(c.get("slides", [])) for c in changed)
+    print(f"\n{total} slide(s) need work; {len(open_f) + len(open_g)} weak flag(s) to place; "
           f"{sum(1 for _, st in tuts if st != 'unchanged')} tutorial file(s) to add.")
     return 0
 
