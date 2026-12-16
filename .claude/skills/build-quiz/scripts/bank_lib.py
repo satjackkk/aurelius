@@ -4,7 +4,35 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
+SLIDE_HEADER = re.compile(r"^===== PDF page \d+ \| slide (\S+) =====\s*$")
+
+
+def load_slides(folder):
+    """Slide text per deck: {deck: {slide number: text}}. deck is "" for slides_index/slides_text.txt,
+    else the upper-cased subfolder name (slides_index/4a/slides_text.txt -> "4A"). Untitled pages
+    (slide "-") are dropped; several PDF pages of one slide are joined."""
+    root = Path(folder) / "slides_index"
+    decks = {}
+    for path in sorted(root.rglob("slides_text.txt")):
+        deck = "" if path.parent == root else path.parent.name.upper()
+        slides, current = {}, None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            m = SLIDE_HEADER.match(line)
+            if m:
+                current = int(m.group(1)) if m.group(1).isdigit() else None
+                if current is not None:
+                    slides.setdefault(current, [])
+            elif current is not None:
+                slides[current].append(line)
+        decks[deck] = {n: "\n".join(lines).strip() for n, lines in slides.items()}
+    return decks
+
+
+def slides_hash(decks, deck, numbers):
+    """Hash of the given slides' text, for change detection."""
+    text = "\n".join(decks.get(deck, {}).get(n, "") for n in sorted(numbers))
+    return section_hash(text)
 BANK_FILE = "quiz_bank.json"
 SUMMARY_PREFIX = "Week summary"
 

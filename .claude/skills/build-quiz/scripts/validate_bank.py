@@ -1,21 +1,39 @@
-"""Check a lecture folder's quiz_bank.json against the study page, the latest audit and the schema.
+"""Check a lecture folder's quiz_bank.json (v0.2) against the slides, the study page, the latest audit and the schema.
 
 Usage: python validate_bank.py <lecture folder> [--prev quiz_bank_prev.json]
-Exit code 0 when there are no errors. Warnings never fail the check.
+Runs executed answers (code.run / verify) with this Python. Exit code 0 when there are no errors.
 """
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from bank_lib import BANK_FILE, SCHEMA_VERSION, latest_audit, load_json, norm, page_file, page_sections  # noqa: E402
+from bank_lib import (BANK_FILE, SCHEMA_VERSION, latest_audit, load_json, load_slides, norm,  # noqa: E402
+                      page_file, page_sections, slides_hash)
 
 LEVELS = ("easy", "medium", "hard")
-WEAK_VERDICTS = {"incorrect", "imprecise", "unfinished"}
-BANNED = re.compile(r"\b(all|none|both|neither) of (the )?(above|these|them)\b", re.I)
+SKILLS = ("understand", "apply", "solve", "debug")
+PROBLEM_SKILLS = {"solve", "debug"}
+BANNED_OPTION = re.compile(r"\b(all|none|both|neither) of (the )?(above|these|them)\b", re.I)
+RECALL_STEM = re.compile(
+    r"\bnotes?\b|what is (the )?(term|name|word)\b|which (term|word|name|statement)\b|"
+    r"according to the (slides?|lecture)|(on|from|in) the slides?\b|what did the (slides?|lecture) (say|call|name)",
+    re.I)
 _CITE = r"((\d+[A-Za-z]? )?pp?\.\d+(–\d+)?|T\d+ Q\d+[a-z]?)"
 CITE_RE = re.compile(rf"^{_CITE}(, {_CITE})*$")
+
+
+def run_python(code):
+    try:
+        r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, timeout=10,
+                           encoding="utf-8")
+    except subprocess.TimeoutExpired:
+        return None, "timed out after 10 s"
+    if r.returncode != 0:
+        return None, (r.stderr.strip().splitlines() or ["error"])[-1]
+    return r.stdout.strip(), None
 
 
 def main():
@@ -36,8 +54,11 @@ def main():
     if not page:
         print("ERROR: no single <COURSE>_w<NN>.md page in the folder")
         return 1
-    sections = page_sections(page.read_text(encoding="utf-8"))
-    sec_by_key = {(s["topic"], s["heading"]): s for s in sections}
+    headings = {(s["topic"], s["heading"]) for s in page_sections(page.read_text(encoding="utf-8"))}
+    decks = load_slides(folder)
+    if not decks:
+        print("ERROR: no slides_index/**/slides_text.txt (run the audit's index_slides.py first)")
+        return 1
     audit_path = latest_audit(folder)
     audit = load_json(audit_path) if audit_path else {"findings": [], "gaps": []}
 
@@ -52,13 +73,35 @@ def main():
     if not re.fullmatch(rf"{week}_[a-z0-9_]+", bank.get("page", "")):
         err(f"page {bank.get('page')!r} must look like {week}_<topic> (lowercase, underscores)")
 
-    findings = {f["id"]: f for f in audit.get("findings", [])}
+    findings = {f["id"]: f for f in audit.get("findings", []) if f.get("verdict") != "cannot_verify"}
     gap_ranks = {g["rank"] for g in audit.get("gaps", [])}
     tutorials = {t["id"] for t in bank.get("tutorials", [])}
     cid_re = re.compile(rf"{course}_{week}_c(\d+)")
 
-    covered_sections, covered_findings, covered_gaps = set(), set(), set()
+    covered = {deck: set() for deck in decks}
+    covered_findings, covered_gaps = set(), set()
     concept_ids, version_ids = set(), set()
+    skill_count, problem_count = 0, 0
+
+    def check_slides(owner, deck, numbers, stored_hash):
+        if deck not in decks:
+            err(f"{owner}: deck {deck!r} has no slides_text.txt (decks: {sorted(decks)})")
+            return False
+        missing = [n for n in numbers if n not in decks[deck]]
+        if missing:
+            err(f"{owner}: slides {missing} aren't in deck {deck or '(main)'}")
+            return False
+        now = slides_hash(decks, deck, numbers)
+        if stored_hash != now:
+            err(f"{owner}: slides_hash {stored_hash} != {now}: the slides changed (or the hash is wrong); rebuild it")
+        return True
+
+    for sk in bank.get("skipped_slides", []):
+        nums, deck = sk.get("slides", []), sk.get("deck", "")
+        if not norm(sk.get("reason", "")):
+            err(f"skipped slides {nums}: needs a reason")
+        if check_slides(f"skipped slides {nums}", deck, nums, sk.get("hash")):
+            covered[deck].update(nums)
 
     for c in bank.get("concepts", []):
         cid = c.get("id", "?")
@@ -67,85 +110,83 @@ def main():
         if cid in concept_ids:
             err(f"{cid}: duplicate concept id")
         concept_ids.add(cid)
-        status = c.get("status")
+        status, source = c.get("status"), c.get("source")
         if status not in ("active", "retired"):
             err(f"{cid}: status must be active or retired")
-        source = c.get("source")
         if source not in ("lecture", "tutorial"):
             err(f"{cid}: source must be lecture or tutorial")
         active = status == "active"
 
-        sec = c.get("section")
-        if sec:
-            key = (sec.get("topic"), sec.get("heading"))
-            cur = sec_by_key.get(key)
-            if active:
-                if not cur:
-                    err(f"{cid}: section {key} is not on the page (retire the concept or fix the heading)")
-                elif cur["hash"] != sec.get("hash"):
-                    err(f"{cid}: section {key} changed (hash {sec.get('hash')} → {cur['hash']}); rebuild this concept")
-                else:
-                    covered_sections.add(key)
-        elif source == "lecture":
-            err(f"{cid}: a lecture concept needs a section")
-
-        tut = c.get("tutorial")
-        if source == "tutorial":
+        if source == "lecture":
+            nums, deck = c.get("slides") or [], c.get("deck", "")
+            if not nums:
+                err(f"{cid}: a lecture concept needs slides")
+            elif active and check_slides(cid, deck, nums, c.get("slides_hash")):
+                covered[deck].update(nums)
+        else:
+            tut = c.get("tutorial")
             if not tut or tut.get("id") not in tutorials:
                 err(f"{cid}: tutorial concept must name a tutorial listed in 'tutorials'")
             for link in c.get("links", []):
                 if not cid_re.fullmatch(link):
                     err(f"{cid}: link {link} is not a concept id of this week")
+        link = c.get("link")
+        if link and (link.get("topic"), link.get("heading")) not in headings:
+            err(f"{cid}: link {link.get('topic')} > {link.get('heading')} is not a heading on the study page")
 
-        weak_needed = False
+        listed = False
         for fid in c.get("findings", []):
             if fid not in findings:
-                err(f"{cid}: finding {fid} is not in {audit_path.name if audit_path else 'the audit'}")
+                err(f"{cid}: finding {fid} is not in {audit_path.name if audit_path else 'the audit'} (or is cannot_verify)")
                 continue
+            listed = True
             if active:
                 covered_findings.add(fid)
-            if findings[fid].get("verdict") in WEAK_VERDICTS:
-                weak_needed = True
         for g in c.get("gaps", []):
             if g not in gap_ranks:
                 err(f"{cid}: gap rank {g} is not in the audit")
                 continue
+            listed = True
             if active:
                 covered_gaps.add(g)
-            weak_needed = True
-        if bool(c.get("weak")) != weak_needed:
-            err(f"{cid}: weak must be {str(weak_needed).lower()} (from its findings and gaps)")
+        if bool(c.get("weak")) != listed:
+            err(f"{cid}: weak must be {str(listed).lower()} (from its findings and gaps)")
 
         counts = {lvl: 0 for lvl in LEVELS}
-        vnums = []
         for v in c.get("versions", []):
             vid = v.get("id", "?")
-            m = re.fullmatch(re.escape(cid) + r"_v(\d+)", vid)
-            if not m:
+            if not re.fullmatch(re.escape(cid) + r"_v\d+", vid):
                 err(f"{vid}: version id must be {cid}_vN")
-            else:
-                vnums.append(int(m.group(1)))
             if vid in version_ids:
                 err(f"{vid}: duplicate version id")
             version_ids.add(vid)
             if v.get("level") not in LEVELS:
                 err(f"{vid}: level must be easy, medium or hard")
+            if v.get("skill") not in SKILLS:
+                err(f"{vid}: skill must be one of {', '.join(SKILLS)}")
             if v.get("status") not in ("active", "flagged", "retired"):
                 err(f"{vid}: status must be active, flagged or retired")
-            if v.get("status") == "active" and v.get("level") in LEVELS:
-                counts[v["level"]] += 1
-            if not norm(v.get("stem", "")):
+            is_active = active and v.get("status") == "active"
+            if is_active:
+                if v.get("level") in LEVELS:
+                    counts[v["level"]] += 1
+                skill_count += 1
+                problem_count += v.get("skill") in PROBLEM_SKILLS
+            if source == "tutorial" and v.get("skill") not in PROBLEM_SKILLS:
+                err(f"{vid}: tutorial versions must be solve or debug")
+            stem = v.get("stem", "")
+            if not norm(stem):
                 err(f"{vid}: empty stem")
-            code = v.get("code")
-            if code is not None and not (isinstance(code, dict) and code.get("language") and code.get("text")):
-                err(f"{vid}: code must be null or {{language, text}}")
+            elif RECALL_STEM.search(stem):
+                err(f"{vid}: stem looks like a recall question (term, slide wording or notes): {RECALL_STEM.search(stem).group(0)!r}")
             if v.get("agent_solved") and source != "tutorial":
                 err(f"{vid}: agent_solved is only for tutorial concepts")
             cite = v.get("cite", "")
             if not cite:
                 warn(f"{vid}: no cite")
             elif not CITE_RE.match(cite):
-                err(f"{vid}: cite {cite!r} must read like 'p.15', '4A p.12' or 'T12 Q3', comma separated")
+                err(f"{vid}: cite {cite!r} must read like 'p.15', 'pp.29–30', '4A p.12' or 'T12 Q3'")
+
             opts = v.get("options", [])
             if len(opts) != 4:
                 err(f"{vid}: needs exactly 4 options, has {len(opts)}")
@@ -155,27 +196,40 @@ def main():
             if len(set(texts)) != len(texts) or "" in texts:
                 err(f"{vid}: options must be non-empty and different")
             for i, o in enumerate(opts):
-                if BANNED.search(o.get("text", "")):
+                if BANNED_OPTION.search(o.get("text", "")):
                     err(f"{vid}: option {i + 1} uses 'all/none of the above'")
                 if not norm(o.get("why", "")):
                     err(f"{vid}: option {i + 1} has no 'why'")
-                ff = o.get("from_finding")
-                if ff is not None:
-                    if o.get("correct"):
-                        err(f"{vid}: from_finding on the correct option")
-                    if ff not in findings:
-                        err(f"{vid}: from_finding {ff} is not in the audit")
+
+            code, verify = v.get("code"), v.get("verify")
+            if code is not None and not (isinstance(code, dict) and code.get("language") and code.get("text")):
+                err(f"{vid}: code must be null or {{language, text, run}}")
+            to_run = verify or (code.get("text") if isinstance(code, dict) and code.get("run") else None)
+            if isinstance(code, dict) and code.get("run") and code.get("language") != "python":
+                err(f"{vid}: only Python code can be run")
+            if to_run:
+                if any("output" not in o for o in opts):
+                    err(f"{vid}: an executed answer needs 'output' on every option")
+                else:
+                    out, problem = run_python(to_run)
+                    if problem:
+                        err(f"{vid}: the code failed: {problem}")
+                    else:
+                        for o in opts:
+                            match = norm(str(o["output"])) == norm(out)
+                            if o.get("correct") and not match:
+                                err(f"{vid}: correct option's output {o['output']!r} but the code prints {out!r}")
+                            if not o.get("correct") and match:
+                                err(f"{vid}: wrong option {o['text']!r} matches the real output")
             right = [len(o.get("text", "")) for o in opts if o.get("correct")]
             wrong = [len(o.get("text", "")) for o in opts if not o.get("correct")]
             if right and wrong and right[0] > 1.5 * max(wrong) and right[0] - max(wrong) > 20:
                 warn(f"{vid}: the correct option is much longer than the others (a giveaway)")
-        if sorted(vnums) != list(range(1, len(vnums) + 1)) and vnums:
-            warn(f"{cid}: version numbers aren't 1..{len(vnums)}; fine after retirements, check nothing was deleted")
 
         if active:
             if source == "tutorial":
                 need = {"easy": 0, "medium": 1, "hard": 1}
-            elif weak_needed:
+            elif listed:
                 need = {"easy": 2, "medium": 1, "hard": 1}
             else:
                 need = {"easy": 1, "medium": 1, "hard": 1}
@@ -183,33 +237,24 @@ def main():
             if short:
                 err(f"{cid}: needs {', '.join(short)} more active version(s)")
 
-    for s in sections:
-        key = (s["topic"], s["heading"])
-        if key in covered_sections:
-            continue
-        skip = next((k for k in bank.get("skipped_sections", []) if (k.get("topic"), k.get("heading")) == key), None)
-        if not skip:
-            err(f"section {key} has no active concept and isn't in skipped_sections")
-        elif skip.get("hash") != s["hash"]:
-            err(f"skipped section {key} changed since it was skipped (hash {skip.get('hash')} → {s['hash']}); look at it again")
-        elif not norm(skip.get("reason", "")):
-            err(f"skipped section {key} needs a reason")
-
-    for fid, f in findings.items():
-        if f.get("verdict") != "cannot_verify" and fid not in covered_findings:
-            err(f"audit finding {fid} ({f.get('verdict')}) isn't covered by an active concept")
+    for deck, slides in decks.items():
+        missing = sorted(set(slides) - covered[deck])
+        if missing:
+            err(f"deck {deck or '(main)'}: slides {missing} are in no active concept and not skipped")
+    for fid in sorted(set(findings) - covered_findings):
+        err(f"audit finding {fid} isn't listed by an active concept")
     for g in sorted(gap_ranks - covered_gaps):
-        err(f"audit gap {g} isn't covered by an active concept")
+        err(f"audit gap {g} isn't listed by an active concept")
+    if skill_count and problem_count * 2 < skill_count:
+        err(f"only {problem_count} of {skill_count} active versions are solve/debug; at least half must be")
 
     if args.prev:
         prev = load_json(args.prev)
         cur_concepts = {c["id"]: c for c in bank.get("concepts", [])}
         cur_versions = {v["id"]: v for c in bank.get("concepts", []) for v in c.get("versions", [])}
-        prev_max = 0
+        prev_ids = {pc["id"] for pc in prev.get("concepts", [])}
+        prev_max = max((int(m.group(1)) for m in (cid_re.fullmatch(i) for i in prev_ids) if m), default=0)
         for pc in prev.get("concepts", []):
-            m = cid_re.fullmatch(pc["id"])
-            if m:
-                prev_max = max(prev_max, int(m.group(1)))
             cc = cur_concepts.get(pc["id"])
             if not cc:
                 err(f"{pc['id']}: was in the previous bank and is gone (retire it, never delete)")
@@ -220,25 +265,21 @@ def main():
                 cv = cur_versions.get(pv["id"])
                 if not cv:
                     err(f"{pv['id']}: was in the previous bank and is gone (retire it, never delete)")
-                    continue
-                a = {k: v for k, v in pv.items() if k != "status"}
-                b = {k: v for k, v in cv.items() if k != "status"}
-                if a != b:
+                elif {k: x for k, x in pv.items() if k != "status"} != {k: x for k, x in cv.items() if k != "status"}:
                     err(f"{pv['id']}: an existing version changed; write a new version instead")
         for cid in cur_concepts:
             m = cid_re.fullmatch(cid)
-            if m and cid not in {pc["id"] for pc in prev.get("concepts", [])} and int(m.group(1)) <= prev_max:
+            if m and cid not in prev_ids and int(m.group(1)) <= prev_max:
                 err(f"{cid}: new concepts must be numbered after c{prev_max:02d}")
 
     active_c = [c for c in bank.get("concepts", []) if c.get("status") == "active"]
-    active_v = sum(1 for c in active_c for v in c.get("versions", []) if v.get("status") == "active")
     for w in warnings:
         print("WARN:", w)
     for e in errors:
         print("ERROR:", e)
     print(f"{len(active_c)} active concepts ({sum(1 for c in active_c if c.get('weak'))} weak, "
-          f"{sum(1 for c in active_c if c.get('source') == 'tutorial')} tutorial), {active_v} active versions; "
-          f"{len(errors)} errors, {len(warnings)} warnings")
+          f"{sum(1 for c in active_c if c.get('source') == 'tutorial')} tutorial), {skill_count} active versions "
+          f"({problem_count} solve/debug); {len(errors)} errors, {len(warnings)} warnings")
     return 1 if errors else 0
 
 
