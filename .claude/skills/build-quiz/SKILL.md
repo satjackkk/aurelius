@@ -43,7 +43,7 @@ It prints the slides not yet in a concept (all of them on a first build), concep
 | Only audit items to place (a republish after a notes fix) | Add them to the right concepts' `findings`/`gaps`, set `weak`, and add versions if a newly weak concept needs 2 easy. No other changes. |
 | Tutorial new/changed | Extract it (Step 3), then write tutorial concepts. |
 
-If the bank exists, copy it to `quiz_bank_prev.json` before changing anything.
+If the bank exists, copy it to `quiz_bank_prev.json` before changing anything. **A version that appears in the answer log is frozen:** to fix it, set its `status` to `retired` and add a corrected copy with the next version number. Unanswered versions may be edited in place.
 
 ## Step 1: concepts
 
@@ -69,7 +69,8 @@ Per concept: **3 versions (easy, medium, hard); weak concepts 4 (2 easy, medium,
 - **Levels are difficulty:** easy = one step; medium = a new scenario; hard = several steps.
 - **At least half of the bank's versions are solve or debug.** Prefer new examples over the slides' own: new class names, new strings, new trees.
 - **Executed answers:** whenever the answer is a program's output or a calculation Python can do, set `code.run: true` (shown code) or `verify` (hidden code that prints the answer), and give every option an `output`. The validator runs it; only the correct option may match. Keep code short and runnable on its own (define any classes it uses).
-- 4 options, 1 correct. Wrong options are plausible: a common mix-up, an off-by-one, the right idea applied to the wrong part, a reversed direction. Similar length and grammar to the correct one.
+- 4 options, 1 correct. **Every wrong option is one a student who half-understands might pick**: a common mix-up, an off-by-one, the right step with the wrong reason, the right idea applied to the wrong part, a reversed direction. No throwaways ("drawn on paper", "a different alphabet", "alphabetically anyway"): a throwaway turns the question into a two-way guess. Similar length and grammar to the correct one.
+- One question per stem: not "what does X need, and what's wrong with that?" unless every option answers both parts.
 - No "all/none of the above", no "both A and B".
 - Every option gets a one-sentence `why`: why it's right, or exactly what's wrong.
 - Versions of one concept come at it from different angles, not the same question reworded.
@@ -92,7 +93,7 @@ Read the `.txt` (and any page images it lists). Add the file to `tutorials` with
 
 ```
 python scripts/bank_status.py <lecture folder> --fill-hashes
-python scripts/validate_bank.py <lecture folder> [--prev <lecture folder>/quiz_bank_prev.json]
+python scripts/validate_bank.py <lecture folder> [--prev <lecture folder>/quiz_bank_prev.json --log <vault root>/Aurelius/log/answers.jsonl]
 ```
 Fix every error and rerun. Fix giveaway warnings.
 

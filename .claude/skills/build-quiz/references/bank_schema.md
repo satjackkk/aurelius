@@ -1,6 +1,6 @@
 # quiz_bank.json schema (v0.2)
 
-One bank per lecture week, written by build-quiz into the lecture folder and published to `<vault root>\<COURSE>\quiz_bank\w<NN>.json`. The quiz plugin reads it; it never writes it. Answers live in the plugin's log, keyed by concept and version id, so **ids are forever** and **a version never changes once written**.
+One bank per lecture week, written by build-quiz into the lecture folder and published to `<vault root>\<COURSE>\quiz_bank\w<NN>.json`. The quiz plugin reads it; it never writes it. Answers live in the plugin's log, keyed by concept and version id, so **ids are forever** and **a version never changes once answered** (fix it by retiring it and adding a new version).
 
 v0.2 (2026-12-16): questions come from the slides and tutorials and test understanding and problem-solving. Concepts are anchored to slides, not study page sections; every version has a `skill`; code answers are executed.
 
@@ -75,6 +75,6 @@ When `code.run` is true (shown code) or `verify` is set (hidden code), the valid
 - **Self-contained:** every named thing a stem uses (a language like `L_Diag`, a call like `size()`, a class like `InsertCommand`) is defined in the version's `context` or `code`; neither stem nor context may lean on another question or the slides' example ("continuing", "the same app", "the second proof", "the rule of thumb").
 - Each version: a stem, 4 options, exactly 1 correct, no duplicates, a `why` on every option, no "all/none/both of the above".
 - Executed answers as above.
-- With `--prev`: every earlier concept and version id is still there, earlier versions are unchanged (except `status`), retired concepts stay retired, new concept numbers come after the old ones.
+- With `--prev`: every earlier concept and version id is still there, earlier versions are unchanged (except `status`), retired concepts stay retired, new concept numbers come after the old ones. With `--log` as well, only versions that appear in the answer log are frozen.
 
 Warnings: a correct option much longer than every wrong one; a version without `cite`.

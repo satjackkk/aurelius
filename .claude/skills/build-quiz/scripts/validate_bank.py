@@ -1,6 +1,7 @@
 """Check a lecture folder's quiz_bank.json (v0.2) against the slides, the study page, the latest audit and the schema.
 
-Usage: python validate_bank.py <lecture folder> [--prev quiz_bank_prev.json]
+Usage: python validate_bank.py <lecture folder> [--prev quiz_bank_prev.json [--log answers.jsonl]]
+With --log, only versions that appear in the answer log are frozen; unanswered ones may still be edited.
 Runs executed answers (code.run / verify) with this Python. Exit code 0 when there are no errors.
 """
 import argparse
@@ -47,6 +48,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
     ap.add_argument("--prev")
+    ap.add_argument("--log", help="the quiz answer log; freezes only answered versions")
     args = ap.parse_args()
     folder = Path(args.folder)
     errors, warnings = [], []
@@ -271,6 +273,10 @@ def main():
 
     if args.prev:
         prev = load_json(args.prev)
+        frozen = None
+        if args.log and Path(args.log).exists():
+            import json
+            frozen = {json.loads(l).get("version") for l in Path(args.log).read_text(encoding="utf-8").splitlines() if l.strip()}
         cur_concepts = {c["id"]: c for c in bank.get("concepts", [])}
         cur_versions = {v["id"]: v for c in bank.get("concepts", []) for v in c.get("versions", [])}
         prev_ids = {pc["id"] for pc in prev.get("concepts", [])}
@@ -286,8 +292,9 @@ def main():
                 cv = cur_versions.get(pv["id"])
                 if not cv:
                     err(f"{pv['id']}: was in the previous bank and is gone (retire it, never delete)")
-                elif {k: x for k, x in pv.items() if k != "status"} != {k: x for k, x in cv.items() if k != "status"}:
-                    err(f"{pv['id']}: an existing version changed; write a new version instead")
+                elif (frozen is None or pv["id"] in frozen) and \
+                        {k: x for k, x in pv.items() if k != "status"} != {k: x for k, x in cv.items() if k != "status"}:
+                    err(f"{pv['id']}: an answered version changed; retire it and write a new version instead")
         for cid in cur_concepts:
             m = cid_re.fullmatch(cid)
             if m and cid not in prev_ids and int(m.group(1)) <= prev_max:
