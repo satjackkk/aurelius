@@ -1,0 +1,9 @@
+{
+  "id": "aurelius-quiz",
+  "name": "Aurelius quiz",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Adaptive multiple-choice reviews from Aurelius quiz banks.",
+  "author": "satjackkk",
+  "isDesktopOnly": false
+}

@@ -1,0 +1,27 @@
+.aurelius-quiz { border: 1px solid var(--background-modifier-border); border-radius: 10px; padding: 14px 18px; }
+.aurelius-quiz .aq-screen { display: flex; flex-direction: column; gap: 10px; outline: none; }
+.aurelius-quiz .aq-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aurelius-quiz .aq-head { justify-content: space-between; }
+.aurelius-quiz .aq-title { font-size: 1.1em; font-weight: 600; }
+.aurelius-quiz .aq-muted { color: var(--text-muted); font-size: 0.9em; }
+.aurelius-quiz .aq-error { color: var(--text-error); font-size: 0.9em; min-height: 1em; }
+.aurelius-quiz .aq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.aurelius-quiz .aq-stat { background: var(--background-secondary); border-radius: 8px; padding: 8px 12px; }
+.aurelius-quiz .aq-stat-label { color: var(--text-muted); font-size: 0.8em; }
+.aurelius-quiz .aq-stat-value { font-size: 1.4em; font-weight: 600; }
+.aurelius-quiz .aq-meta { color: var(--text-muted); font-size: 0.85em; }
+.aurelius-quiz .aq-pill { background: var(--background-secondary); border-radius: 6px; padding: 1px 8px; }
+.aurelius-quiz .aq-pill-warn { color: var(--text-warning); }
+.aurelius-quiz .aq-stem { font-size: 1.05em; font-weight: 600; }
+.aurelius-quiz .aq-options { display: flex; flex-direction: column; gap: 6px; }
+.aurelius-quiz button.aq-option { display: flex; gap: 8px; justify-content: flex-start; text-align: left; height: auto; padding: 8px 12px; white-space: normal; }
+.aurelius-quiz .aq-letter { color: var(--text-muted); }
+.aurelius-quiz button.is-selected { outline: 2px solid var(--interactive-accent); }
+.aurelius-quiz button.is-correct { background: rgba(var(--color-green-rgb), 0.15); outline: 1px solid var(--color-green); }
+.aurelius-quiz button.is-wrong { background: rgba(var(--color-red-rgb), 0.15); outline: 1px solid var(--color-red); }
+.aurelius-quiz .aq-why { color: var(--text-muted); font-size: 0.85em; margin: -2px 0 4px 14px; }
+.aurelius-quiz .aq-good { color: var(--color-green); font-weight: 600; }
+.aurelius-quiz .aq-bad { color: var(--color-red); font-weight: 600; }
+.aurelius-quiz .aq-feedback { display: flex; flex-direction: column; gap: 8px; }
+.aurelius-quiz .aq-why-box { width: 100%; min-height: 56px; }
+.aurelius-quiz .aq-feedback p, .aurelius-quiz .aq-code pre { margin: 0; }

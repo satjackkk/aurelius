@@ -18,6 +18,7 @@ transcribe → audit → final notes → publish to the vault → quiz bank.
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
 | Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive, the course's `review.md` and `quiz_bank\` |
 | Quiz log | `<vault root>\Aurelius\log\answers.jsonl` | **read only** for Aurelius; only the quiz plugin writes it |
+| Quiz plugin | source in `obsidian_plugin\`; built copy in `C:\Users\Admin\Documents\Obsidian Vault\.obsidian\plugins\aurelius-quiz\` | write the built copy only with `npm run deploy`, never anything else in `.obsidian\` |
 | Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
 
 Each input week folder holds:
@@ -100,4 +101,4 @@ The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes
 
 ## Planned, not built
 
-The quiz plugin (`obsidian_plugin\`, build steps 2–5 in `docs\quiz_design.md`), cheatsheet summariser, a vault backup to Google Drive, and cloud runs. `data\` is never pushed, so a cloud run won't have past notes.
+The rest of the quiz plugin (build steps 3–5 in `docs\quiz_design.md`; step 2, run a quiz and log answers, is built), cheatsheet summariser, a vault backup to Google Drive, and cloud runs. `data\` is never pushed, so a cloud run won't have past notes.

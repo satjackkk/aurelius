@@ -68,6 +68,16 @@ The published page goes to `<vault>\<COURSE>\w<NN>_<topic>.md`, its images to `<
 
 Each published week gets a quiz bank: multiple-choice questions on its concepts, written from the study page and the audit (including your own past mistakes as wrong options), and from any tutorials. An Obsidian plugin (being built) runs them as adaptive, spaced-repetition reviews from each course's `review.md`, and logs every answer to `Aurelius\log\answers.jsonl`. Reviewing costs no tokens; only building and refreshing banks does. Full design: `docs\quiz_design.md`.
 
+**Plugin status:** version 0.1 runs a practice session (every concept once, random order) with confidence, feedback, source links and the answer log. Spaced scheduling, difficulty and flag/undo come next.
+
+**Plugin setup (once):**
+```powershell
+cd obsidian_plugin
+npm install
+npm run deploy
+```
+Then in Obsidian: Settings → Community plugins → turn them on → enable **Aurelius quiz**. Its setting "Vault root" is `Test` in test mode and empty when live. After a code change, `npm run deploy` again and reload the plugin.
+
 ## Test mode
 
 `CLAUDE.md` says `mode: test`, so pages go to `Obsidian Vault\Test\` and your real course folders aren't touched. To go live, tell Aurelius "Aurelius is live"; it switches the vault root and commits the change.
@@ -95,6 +105,7 @@ aurelius\
 │   ├── settings.json  permissions; every git push asks for approval
 │   └── skills\        transcribe-notes, audit-notes, final-notes, build-quiz
 ├── docs\              design notes (quiz_design.md)
+├── obsidian_plugin\   the Aurelius quiz plugin (TypeScript)
 ├── requirements.txt   Python packages (PyMuPDF)
 └── data\              outputs (ignored by git)
 ```
