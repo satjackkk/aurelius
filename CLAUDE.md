@@ -1,7 +1,7 @@
 # Aurelius — study agent
 
 Aurelius turns one week of my handwritten lecture notes into a checked study page in Obsidian:
-transcribe → audit → final notes → publish to the vault.
+transcribe → audit → final notes → publish to the vault → quiz bank.
 
 ## Mode
 
@@ -16,16 +16,19 @@ transcribe → audit → final notes → publish to the vault.
 |---|---|---|
 | Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
-| Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive |
+| Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive, the course's `review.md` and `quiz_bank\` |
+| Quiz log | `<vault root>\Aurelius\log\answers.jsonl` | **read only** for Aurelius; only the quiz plugin writes it |
 | Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
 
 Each input week folder holds:
 - `notes\`: my iPad notes PDF(s)
 - `resources\`: Canvas downloads (slides PDFs, annotated slides, transcripts)
+- `tutorials\` (optional): tutorial sheets, with solutions if I have them, filed under the lecture week they practise. Quiz only.
 
 ## Rules
 
 - **I start every run.** Only process the course and week named in my message ("SOFT2201 w04", "COMP2022 week 3"). Never process other weeks you notice, even unprocessed ones. Never set up scheduled tasks, watchers or loops.
+- **New tutorials:** at the start of every run, list the other weeks whose `tutorials\` has a file newer than their quiz bank (`build-quiz`'s `bank_status.py --scan`). Mention them in one line; don't process them.
 - **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aurelius_access`. Only outputs go in `data\`.
 - **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
 - **One week = one run = one page.** A week with several lectures (3A, 3B) is processed as one lecture folder.
@@ -65,10 +68,12 @@ The files in the lecture folder are the progress record. Nothing is remembered b
 | Latest audit older than `notes.json` | Re-audit, which writes `audit_vN.json` |
 | Audit done, no `<COURSE>_w<NN>.md`, or the page is older than the latest audit | **Final notes** (final-notes) |
 | Page rendered but not yet in the vault, or newer than the vault copy | **Publish** (below) |
+| Page published, no `quiz_bank.json`, or the page is newer than the bank | **Quiz bank** (build-quiz), then publish the bank |
+| Bank up to date, but a tutorial in `tutorials\` is newer than it | **Quiz bank** for the tutorial only: no re-audit, no republish of the page |
 | Everything up to date | Say so, and link the vault page |
 
-- **Pause once**, after the first transcription. After that, audit → final notes → publish run without stopping.
-- **A fix flows downstream.** Any change to `notes.json` (a misread fix or re-scan) makes the audit and page stale: re-audit, rebuild the page, republish.
+- **Pause once**, after the first transcription. After that, audit → final notes → publish → quiz bank run without stopping.
+- **A fix flows downstream.** Any change to `notes.json` (a misread fix or re-scan) makes the audit and page stale: re-audit, rebuild the page, republish, update the bank (only the concepts whose section changed).
 
 ## Publish to Obsidian
 
@@ -77,12 +82,22 @@ The files in the lecture folder are the progress record. Nothing is remembered b
 3. **Copy the new page** to `<COURSE>\w<NN>_<topic>.md`, and its `attachments\` files to `<COURSE>\attachments\w<NN>\`. Obsidian finds embedded images by file name, and the names are already unique.
 4. **Report:** which audit was used, the counts, and the vault path.
 
+## Quiz bank
+
+The design is in `docs\quiz_design.md`. The skill is build-quiz; it works in the lecture folder and writes `quiz_bank.json` there.
+
+1. **Build or update** the bank with build-quiz. Its validator must pass.
+2. **Publish the bank:** copy `quiz_bank.json` to `<vault root>\<COURSE>\quiz_bank\w<NN>.json`, replacing the old copy (the bank is Aurelius's file, not mine; my history is in the log).
+3. **Review page:** if `<vault root>\<COURSE>\review.md` doesn't exist, create it from build-quiz's template. Never change an existing one.
+4. **Report:** `quiz bank: N kept, N updated, N new, N retired`, and the number of tutorial concepts if any.
+- **"Refresh COMP2022 quizzes"** (or one week): build-quiz's refresh mode, then publish the bank again.
+
 ## Skills
 
-The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes. This repo is their only copy.
+The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes, build-quiz. This repo is their only copy.
 - **One-off use:** I may ask for a single step ("just audit COMP2022 w11"). Do only that step; don't force the whole pipeline.
 - **Changes:** edit the skills here and commit, so git keeps their history.
 
 ## Planned, not built
 
-Quiz builder, cheatsheet summariser, a vault backup to Google Drive, and cloud runs. `data\` is never pushed, so a cloud run won't have past notes.
+The quiz plugin (`obsidian_plugin\`, build steps 2–5 in `docs\quiz_design.md`), cheatsheet summariser, a vault backup to Google Drive, and cloud runs. `data\` is never pushed, so a cloud run won't have past notes.
