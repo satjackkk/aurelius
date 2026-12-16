@@ -16,14 +16,34 @@ Adaptive MCQ quizzes with spaced repetition, inside Obsidian.
 - PC only for v1; the plugin is built so it could run on mobile later (vault sync is deferred).
 - Single-answer MCQ, 4 options. Text and code only; no images in questions.
 
+## What questions test (revised 2026-12-16)
+
+Questions test **understanding of the topic and problem-solving**, the way an exam does. They never test memory of my notes, a slide's wording or a term's name. (v0.1 built questions from my study page and audit, and they turned into "what's wrong with this note" and "which statement is on the slide". Dropped.)
+
+- **Content comes only from the slide text** (`data\<COURSE>\w<NN>\slides_index\slides_text.txt`, extracted once by the audit) **and tutorial questions.** No outside facts in answer keys.
+- **My notes and audit only steer:** a concept is **weak** when the audit flagged my notes on it (incorrect, imprecise, unfinished, or a gap). Weak concepts get more versions and shorter intervals, and my misconceptions can become wrong options, written as claims about the subject. A question never mentions notes.
+- Every version has a **skill**:
+
+| Skill | Asks | Example |
+|---|---|---|
+| understand | why something works, or what breaks without it | Why can one `Button` class run any command unchanged? |
+| apply | use an idea on a new case | Is `Source_M ∈ L_Diag` for a TM that accepts every input? Which pattern fits? |
+| solve | several steps: calculate, trace, build or check an argument | `root.size()` of a given tree; text after two undos; which reduction proves L_X undecidable |
+| debug | find the flaw in a worked solution or proof (not my notes) | This "proof" that L_Halt is decidable fails at which step? |
+
+- **Levels are difficulty, not type:** easy = one step, medium = a new scenario, hard = several steps.
+- **At least half of each bank is solve or debug.** The validator rejects stems that ask for a term, a slide's statement, or mention notes.
+- **Code answers are executed:** a Python code question stores the code; the validator runs it and checks the output, so trace answers are never trusted from Claude.
+
 ## Concepts and versions
 
-- **Memory is tracked per concept**, not per question. A concept comes from an idea on the study page (a `###` section, or part of one) or from a tutorial problem.
-- Concept ids: `<COURSE>_w<NN>_cNN`, stable for life. On a rebuild, concepts are matched by content; matched ones keep their id and history. Dropped concepts are retired, never reused.
-- **Versions:** 3 to start (easy, medium, hard). **Weak** concepts (audit flagged: incorrect, imprecise, or a gap) get 4 (2 easy, medium, hard) and start with shorter intervals. Refresh adds more only where needed.
-- **Distractors:** plausible. Where the audit has my actual mistake for the concept, it is one of the wrong options. Never "all/none of the above".
+- **Memory is tracked per concept**, not per question. A concept is one idea from the slides (anchored to a slide range, e.g. `p.29–35`) or one tutorial problem. It links to the nearest study page heading for "Source".
+- **Coverage:** every teachable slide belongs to a concept; admin, title and outline slides are listed as skipped with a reason.
+- Concept ids: `<COURSE>_w<NN>_cNN`, stable for life. Dropped concepts are retired, never reused.
+- **Versions:** 3 to start (easy, medium, hard). **Weak** concepts get 4 (2 easy, medium, hard). Refresh adds more only where needed.
+- **Distractors:** plausible (common misconceptions, near misses, my own past misconceptions). Never "all/none of the above".
 - Every option carries a one-line explanation (why it's right or wrong), shown after answering.
-- **Citations** link to the study page heading (`[[w12_undecidability#Decidable]]`) plus the slide (`p.15`, `4A p.12`) or tutorial (`T12 Q3`).
+- **Citations:** the slides (`p.15`, `4A p.12`) or tutorial (`T12 Q3`), plus the study page link.
 
 ## Answering
 
@@ -70,13 +90,11 @@ Aurelius\
 
 ## Pipeline
 
-**Build (after publish).** Publishing a week also builds its bank, in the same run. Inputs, for token economy: the study page (`<COURSE>_w<NN>.md` in `data\`), the latest `audit.json`, and `code_text` from `notes.json`. Never the PDFs. The bank is built from Aurelius's copy of the page, not the vault copy.
+**Build (after publish).** Publishing a week also builds its bank, in the same run. Inputs, for token economy: `slides_text.txt` (already extracted, ~3–4k tokens), the tutorial text, the audit's findings list (for weak marking only) and the study page's headings (for links). Never the PDFs.
 
-**Rebuild (after republish).** Only what changed. Each concept stores a hash of the page section it came from:
-- section unchanged → keep the concept and its versions (no tokens);
-- section changed → Claude checks it: wording only keeps the versions; changed meaning regenerates them under the **same concept id** and resets its level to medium;
-- new section → new concepts;
-- section gone → its concepts are retired.
+**Rebuild.** Questions depend on the slides, not my notes:
+- **republish after a notes fix:** only the weak flags and links are updated; no new questions, almost no tokens;
+- **slides changed** (new deck): changed slides' concepts get new versions under the **same concept id** and their level resets to medium; new slides get new concepts; removed slides retire theirs.
 
 The run report adds `quiz bank: N kept, N updated, N new, N retired`.
 
@@ -89,7 +107,7 @@ The run report adds `quiz bank: N kept, N updated, N new, N retired`.
 - Optional `tutorials\` folder in the week's input folder, holding tutorial sheets (with solutions if I have them).
 - A tutorial goes in the week of the **lecture it practises**, not the week it was held.
 - Answer keys come from the solutions. Without solutions Claude works them out; those versions are marked `agent_solved` and show a badge.
-- Open problems become MCQs about their key steps ("which reduction works", "what's the next step", "what's wrong with this attempt"). They're concepts with `source: tutorial`, cite `T12 Q3`, start at medium/hard, and link to the lecture concept they test.
+- Open problems become MCQs about their key steps ("which reduction works", "what's the next step", "what's wrong with this attempt"). They're concepts with `source: tutorial`, cite `T12 Q3`, start at medium/hard, are all solve or debug, and link to the lecture concept they test.
 - Quiz only: tutorials never change the study page.
 - **A tutorial added after the bank exists:** running the week ("COMP2022 w12") only adds tutorial concepts. No re-audit, no republish. Tutorial text is extracted once into `data\<COURSE>\w<NN>\tutorials\`.
 - **No watcher.** A new tutorial is noticed by (b) a notice on the course's review page with a "copy request" button, and (c) a mention at the start of any Aurelius run, without processing that week.
