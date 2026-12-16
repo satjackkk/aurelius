@@ -14,7 +14,8 @@ from bank_lib import BANK_FILE, SCHEMA_VERSION, latest_audit, load_json, norm, p
 LEVELS = ("easy", "medium", "hard")
 WEAK_VERDICTS = {"incorrect", "imprecise", "unfinished"}
 BANNED = re.compile(r"\b(all|none|both|neither) of (the )?(above|these|them)\b", re.I)
-CITE_RE = re.compile(r"^((\d+[A-Za-z]? )?p\.\d+(–\d+)?|T\d+ Q\d+[a-z]?)(, ((\d+[A-Za-z]? )?p\.\d+(–\d+)?|T\d+ Q\d+[a-z]?))*$")
+_CITE = r"((\d+[A-Za-z]? )?pp?\.\d+(–\d+)?|T\d+ Q\d+[a-z]?)"
+CITE_RE = re.compile(rf"^{_CITE}(, {_CITE})*$")
 
 
 def main():
