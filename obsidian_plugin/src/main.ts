@@ -9,12 +9,13 @@ import {
   normalizePath,
 } from "obsidian";
 
-// ---------- bank format (quiz_bank.json v0.1, written by build-quiz) ----------
+// ---------- bank format (quiz_bank.json v0.2, written by build-quiz) ----------
 
-interface Option { text: string; correct: boolean; why: string; from_finding?: string }
+interface Option { text: string; correct: boolean; why: string; output?: string }
 interface Version {
   id: string;
   level: "easy" | "medium" | "hard";
+  skill: "understand" | "apply" | "solve" | "debug";
   status: "active" | "flagged" | "retired";
   stem: string;
   code: { language: string; text: string } | null;
@@ -27,7 +28,7 @@ interface Concept {
   title: string;
   status: "active" | "retired";
   source: "lecture" | "tutorial";
-  section: { topic: string; heading: string | null } | null;
+  link: { topic: string; heading: string | null } | null;
   tutorial: { id: string; question: string } | null;
   weak: boolean;
   versions: Version[];
@@ -97,7 +98,7 @@ export default class AureliusQuiz extends Plugin {
     for (const file of listing.files.filter((f) => f.endsWith(".json")).sort()) {
       try {
         const bank = JSON.parse(await adapter.read(file)) as Bank;
-        if (bank.schema_version !== "0.1") problems.push(`${file}: schema ${bank.schema_version}, expected 0.1`);
+        if (bank.schema_version !== "0.2") problems.push(`${file}: schema ${bank.schema_version}, expected 0.2 (rebuild it with build-quiz)`);
         else if (bank.course !== course) problems.push(`${file}: course ${bank.course}, not ${course}`);
         else banks.push(bank);
       } catch (e) {
@@ -210,6 +211,7 @@ class ReviewView extends MarkdownRenderChild {
     meta.createEl("span", { text: `${this.index + 1} / ${this.items.length}` });
     pill(meta, bank.week);
     pill(meta, version.level);
+    pill(meta, version.skill);
     if (concept.weak) pill(meta, "weak spot", "aq-pill-warn");
     if (version.agent_solved) pill(meta, "agent-solved", "aq-pill-warn");
 
@@ -295,7 +297,7 @@ class ReviewView extends MarkdownRenderChild {
         next.disabled = true;
         await this.plugin.appendLog({
           type: "answer",
-          v: 1,
+          v: 2,
           ts: new Date().toISOString(),
           session: this.session,
           mode: "practice",
@@ -304,6 +306,7 @@ class ReviewView extends MarkdownRenderChild {
           concept: concept.id,
           version: version.id,
           level: version.level,
+          skill: version.skill,
           choice,
           shown: item.order,
           correct,
@@ -393,9 +396,9 @@ function pickVersion(concept: Concept): Version {
 }
 
 function pageLink(bank: Bank, concept: Concept): string | null {
-  if (!concept.section) return null;
-  const target = [bank.page, concept.section.topic, concept.section.heading].filter(Boolean).join("#");
-  return `[[${target}|${concept.section.heading ?? concept.section.topic}]]`;
+  if (!concept.link) return null;
+  const target = [bank.page, concept.link.topic, concept.link.heading].filter(Boolean).join("#");
+  return `[[${target}|${concept.link.heading ?? concept.link.topic}]]`;
 }
 
 function sourceLine(bank: Bank, concept: Concept, version: Version): string {
