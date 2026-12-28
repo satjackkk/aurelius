@@ -17,7 +17,7 @@ transcribe → audit → final notes → publish to the vault → quiz bank.
 | Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
 | Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive, the course's `review.md` and `quiz_bank\` |
-| Quiz log | `<vault root>\Aurelius\log\answers.jsonl` | **read only** for Aurelius; only the quiz plugin writes it |
+| Quiz log | `<vault root>\Aurelius\log\answers.jsonl` | append only, never edit: the quiz plugin adds `answer` lines; Aurelius adds `explain` lines, only through explain-back's `log_explain.py` |
 | Quiz plugin | source in `obsidian_plugin\`; built copy in `C:\Users\Admin\Documents\Obsidian Vault\.obsidian\plugins\aurelius-quiz\` | write the built copy only with `npm run deploy`, never anything else in `.obsidian\` |
 | Python | `.venv\Scripts\python` (packages in `requirements.txt`) | run every skill script with this, from the repo root |
 
@@ -28,7 +28,7 @@ Each input week folder holds:
 
 ## Rules
 
-- **I start every run.** Only process the course and week named in my message ("SOFT2201 w04", "COMP2022 week 3"). Never process other weeks you notice, even unprocessed ones. Never set up scheduled tasks, watchers or loops.
+- **I start every run.** Only process the course and week named in my message ("SOFT2201 w04", "COMP2022 week 3"). Never process other weeks you notice, even unprocessed ones. (`explain <COURSE>` may read every published week's quiz bank.) Never set up scheduled tasks, watchers or loops.
 - **New tutorials:** at the start of every run, list the other weeks whose `tutorials\` has a file newer than their quiz bank (`build-quiz`'s `bank_status.py --scan`). Mention them in one line; don't process them.
 - **Inputs are read in place.** The skills say to copy inputs into the lecture folder: don't. Read them from `aurelius_access`. Only outputs go in `data\`.
 - **The workspace keeps the lecture folder** (`data\<COURSE>\w<NN>\`), so skip every skill's "deliver a zip" step.
@@ -93,9 +93,16 @@ The design is in `docs\quiz_design.md`. The skill is build-quiz; it works in the
 4. **Report:** `quiz bank: N kept, N updated, N new, N retired`, and the number of tutorial concepts if any.
 - **"Refresh COMP2022 quizzes"** (or one week): build-quiz's refresh mode, then publish the bank again.
 
+## Explain-back
+
+The design is in `docs\explain_design.md`. The skill is explain-back: a conversation where I explain concepts and Claude keeps asking until I've got them.
+
+- **Starts only when my message begins with "explain":** `explain COMP2022` (every published week), `explain COMP2022 w12` (one week), `explain decidability` (one concept). It never starts or resumes the notes pipeline, so skip "Starting a run", including the new-tutorials check.
+- It needs a published quiz bank with checklists. It writes nothing except lines in the quiz log.
+
 ## Skills
 
-The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes, build-quiz. This repo is their only copy.
+The skills live in `.claude\skills\`: transcribe-notes, audit-notes, final-notes, build-quiz, explain-back. This repo is their only copy.
 - **One-off use:** I may ask for a single step ("just audit COMP2022 w11"). Do only that step; don't force the whole pipeline.
 - **Changes:** edit the skills here and commit, so git keeps their history.
 
