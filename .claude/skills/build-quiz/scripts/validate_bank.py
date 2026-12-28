@@ -1,4 +1,4 @@
-"""Check a lecture folder's quiz_bank.json (v0.2) against the slides, the study page, the latest audit and the schema.
+"""Check a lecture folder's quiz_bank.json (v0.3) against the slides, the study page, the latest audit and the schema.
 
 Usage: python validate_bank.py <lecture folder> [--prev quiz_bank_prev.json [--log answers.jsonl]]
 With --log, only versions that appear in the answer log are frozen; unanswered ones may still be edited.
@@ -31,6 +31,52 @@ DEPENDENT_STEM = re.compile(
 NAMED = re.compile(r"\bL_[\w-]+|\b[A-Za-z_][\w.]*\(\)|\b[A-Z][a-z]+[A-Z]\w*")
 _CITE = r"((\d+[A-Za-z]? )?pp?\.\d+(–\d+)?|T\d+ Q\d+[a-z]?)"
 CITE_RE = re.compile(rf"^{_CITE}(, {_CITE})*$")
+# checklist points are the subject itself, never where it was taught
+COURSE_REF = re.compile(r"\b(slides?|notes?|lectures?|tutorials?|week \d+)\b", re.I)
+
+
+def cited_slides(cite, deck):
+    """Slide numbers a cite names in the given deck ('4A p.12' names deck 4A)."""
+    out = set()
+    for prefix, a, b in re.findall(r"(?:(\d+[A-Za-z]?) )?pp?\.(\d+)(?:–(\d+))?", cite):
+        if prefix.upper() in ("", deck):
+            out.update(range(int(a), int(b or a) + 1))
+    return out
+
+
+def check_checklist(c, err):
+    """The explain-back checklist: 2-5 cited points, definition conditions, 1-2 misconceptions."""
+    cid, cl = c.get("id", "?"), c.get("checklist")
+    if not isinstance(cl, dict):
+        err(f"{cid}: no checklist (points, definition_conditions, misconceptions)")
+        return
+    points = cl.get("points") or []
+    if not 2 <= len(points) <= 5:
+        err(f"{cid}: a checklist needs 2-5 points, has {len(points)}")
+    ids = [p.get("id") for p in points]
+    if ids != [f"p{i}" for i in range(1, len(points) + 1)]:
+        err(f"{cid}: checklist point ids must be p1, p2, ... in order, are {ids}")
+    texts = [norm(p.get("text", "")) for p in points]
+    if "" in texts or len(set(texts)) != len(texts):
+        err(f"{cid}: checklist points must be non-empty and different")
+    for p in points:
+        cite = p.get("cite", "")
+        if not CITE_RE.match(cite):
+            err(f"{cid} {p.get('id')}: cite {cite!r} must read like 'p.15', 'pp.29–30', '4A p.12' or 'T12 Q3'")
+        elif c.get("source") == "lecture":
+            cited = cited_slides(cite, c.get("deck", ""))
+            if not cited or not cited <= set(c.get("slides") or []):
+                err(f"{cid} {p.get('id')}: cite {cite!r} must be among the concept's slides {c.get('slides')}")
+    conditions = cl.get("definition_conditions")
+    if not isinstance(conditions, list) or not set(conditions) <= set(ids):
+        err(f"{cid}: definition_conditions must be a list of its point ids (empty if there's no formal definition)")
+    wrong = cl.get("misconceptions") or []
+    if not 1 <= len(wrong) <= 2 or not all(isinstance(m, str) and norm(m) for m in wrong):
+        err(f"{cid}: a checklist needs 1-2 misconceptions (strings)")
+    for text in texts + [m for m in wrong if isinstance(m, str)]:
+        m = COURSE_REF.search(text)
+        if m:
+            err(f"{cid}: checklist mentions course material ({m.group(0)!r}); state the idea itself")
 
 
 def run_python(code):
@@ -160,6 +206,9 @@ def main():
                 covered_gaps.add(g)
         if bool(c.get("weak")) != listed:
             err(f"{cid}: weak must be {str(listed).lower()} (from its findings and gaps)")
+
+        if active:
+            check_checklist(c, err)
 
         counts = {lvl: 0 for lvl in LEVELS}
         for v in c.get("versions", []):

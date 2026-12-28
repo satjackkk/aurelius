@@ -39,6 +39,7 @@ Questions test **understanding of the topic and problem-solving**, the way an ex
 
 - **Memory is tracked per concept**, not per question. A concept is one idea from the slides (anchored to a slide range, e.g. `p.29–35`) or one tutorial problem. It links to the nearest study page heading for "Source".
 - **Coverage:** every teachable slide belongs to a concept; admin, title and outline slides are listed as skipped with a reason.
+- Every concept also has a checklist (bank v0.3) for the explain-back mode: see `explain_design.md`.
 - Concept ids: `<COURSE>_w<NN>_cNN`, stable for life. Dropped concepts are retired, never reused.
 - **Versions:** 3 to start (easy, medium, hard). **Weak** concepts get 4 (2 easy, medium, hard). Refresh adds more only where needed.
 - **Distractors:** plausible (common misconceptions, near misses, my own past misconceptions). Never "all/none of the above".

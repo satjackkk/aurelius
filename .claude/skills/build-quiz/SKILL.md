@@ -3,9 +3,9 @@ name: build-quiz
 description: Build or update one lecture week's multiple-choice quiz bank (quiz_bank.json) from the lecture's slide text and tutorial questions, for the Aurelius quiz plugin's spaced-repetition reviews. Questions test understanding and problem-solving, never memory of notes or slide wording. Use when the user asks to build, update or refresh a week's quiz, add a tutorial to a quiz, or after a study page is published.
 ---
 
-# build-quiz (v0.2)
+# build-quiz (v0.3)
 
-**Job:** turn one week's slides and tutorials into concepts, each with several MCQ versions, in `quiz_bank.json`. The Obsidian plugin grades, schedules and picks; you only write questions. Design: `docs/quiz_design.md` at the repo root.
+**Job:** turn one week's slides and tutorials into concepts, each with several MCQ versions and an explain-back checklist, in `quiz_bank.json`. The Obsidian plugin grades, schedules and picks; you only write questions. Design: `docs/quiz_design.md` and `docs/explain_design.md` at the repo root.
 
 **What a good question is:** the kind an exam asks. It makes the user *use* the idea: explain why it works, apply it to a new case, calculate or trace a result, or find the flaw in a worked solution. **Never** ask for a term or name, what a slide says, which statement is "correct per the slides", or anything about the user's notes. A definition is only ever tested by applying it.
 
@@ -25,7 +25,7 @@ description: Build or update one lecture week's multiple-choice quiz bank (quiz_
 └── quiz_bank_prev.json                 ← the previous bank, saved before every change
 ```
 
-Schema: `references/bank_schema.md` (v0.2). Read it before the first write of a session.
+Schema: `references/bank_schema.md` (v0.3). Read it before the first write of a session.
 Scripts (from the repo root, with `.venv\Scripts\python`): `scripts/bank_status.py`, `scripts/extract_tutorial.py`, `scripts/validate_bank.py`.
 
 ## Step 0: what needs work
@@ -33,13 +33,14 @@ Scripts (from the repo root, with `.venv\Scripts\python`): `scripts/bank_status.
 ```
 python scripts/bank_status.py <lecture folder> --tutorials <input week folder>/tutorials --text
 ```
-It prints the slides not yet in a concept (all of them on a first build), concepts whose slides changed, audit items not yet placed, new tutorials, and the study page headings.
+It prints the slides not yet in a concept (all of them on a first build), concepts whose slides changed, concepts without a checklist, audit items not yet placed, new tutorials, and the study page headings.
 
 | Situation | What you do |
 |---|---|
-| No bank, or an older schema | First build: every slide is new. Save any old bank as `quiz_bank_prev.json` only if its ids must carry on. |
+| Bank is v0.2 ("add checklists to SOFT2201 w04") | Write the missing checklists (Step 2b) and set `schema_version` to `0.3`. Touch no version. |
+| No bank, or a v0.1 bank | First build: every slide is new. Save any old bank as `quiz_bank_prev.json` only if its ids must carry on. |
 | Slides not in any concept | Write concepts for them, or add them to `skipped_slides` with a reason (title, outline, admin, "questions?" slides). |
-| A concept's slides changed | Compare: wording only → clear its `slides_hash` and refill. Meaning changed → retire its versions, write new ones (same concept id, new version ids), set `level_reset` to today. |
+| A concept's slides changed | Compare: wording only → clear its `slides_hash` and refill. Meaning changed → retire its versions, write new ones (same concept id, new version ids), rewrite its checklist, set `level_reset` to today. |
 | Only audit items to place (a republish after a notes fix) | Add them to the right concepts' `findings`/`gaps`, set `weak`, and add versions if a newly weak concept needs 2 easy. No other changes. |
 | Tutorial new/changed | Extract it (Step 3), then write tutorial concepts. |
 
@@ -77,6 +78,17 @@ Per concept: **3 versions (easy, medium, hard); weak concepts 4 (2 easy, medium,
 - `cite` the slides (`p.15`, `pp.29–30`, `4A p.12`).
 - Plain, concrete wording (no-ai-slop): no filler, no "it is important to note".
 
+## Step 2b: checklists
+
+Each active concept gets a `checklist`: the bar explain-back holds a spoken explanation to. Write it from the concept's slides only.
+
+- **2–5 points: what someone who truly understands this would have to say.** The core idea, how or why it works, and what it rules out. Leave out examples, history and side remarks. If you'd accept an explanation without it, it isn't a point.
+- **One idea per point**, as a plain full statement of the subject ("A decider halts on every input"), never a heading ("halting") or a reference to where it was taught.
+- `definition_conditions`: the points that are conditions of a formal definition, where dropping one makes it a different thing. Usually empty for mechanisms and proofs.
+- `misconceptions`: 1–2 wrong beliefs worth probing, stated as the student would believe them. For weak concepts, use the one behind the audit finding.
+- Tutorial concepts: the points are the key steps and why each works, citing `T12 Q3`.
+- If a slide has a slip, write the correct statement and cite a slide that supports it.
+
 ## Step 3: tutorials
 
 ```
@@ -97,7 +109,7 @@ python scripts/validate_bank.py <lecture folder> [--prev <lecture folder>/quiz_b
 ```
 Fix every error and rerun. Fix giveaway warnings.
 
-Report in one or two lines: `quiz bank: N kept, N updated, N new, N retired` (concepts), the skill mix (solve/debug share), weak and tutorial counts, any `agent_solved` versions. Don't paste questions.
+Report in one or two lines: `quiz bank: N kept, N updated, N new, N retired` (concepts), checklists added, the skill mix (solve/debug share), weak and tutorial counts, any `agent_solved` versions. Don't paste questions.
 
 ## Refresh (not built yet)
 

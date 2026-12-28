@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
 SLIDE_HEADER = re.compile(r"^===== PDF page \d+ \| slide (\S+) =====\s*$")
 
 

@@ -1,12 +1,14 @@
-# quiz_bank.json schema (v0.2)
+# quiz_bank.json schema (v0.3)
 
 One bank per lecture week, written by build-quiz into the lecture folder and published to `<vault root>\<COURSE>\quiz_bank\w<NN>.json`. The quiz plugin reads it; it never writes it. Answers live in the plugin's log, keyed by concept and version id, so **ids are forever** and **a version never changes once answered** (fix it by retiring it and adding a new version).
 
 v0.2 (2026-12-16): questions come from the slides and tutorials and test understanding and problem-solving. Concepts are anchored to slides, not study page sections; every version has a `skill`; code answers are executed.
 
+v0.3 (2026-12-28): every active concept has a `checklist`, the bar explain-back judges explanations against. Nothing else changed, so a v0.2 bank only needs checklists added. The quiz plugin reads both and ignores checklists.
+
 ```json
 {
-  "schema_version": "0.2",
+  "schema_version": "0.3",
   "course": "SOFT2201",
   "week": "w04",
   "page": "w04_composite_and_command",      // vault page name, no .md: links are [[page#Topic#Heading]]
@@ -34,6 +36,14 @@ v0.2 (2026-12-16): questions come from the slides and tutorials and test underst
       "gaps": [7],                            // audit gaps (slide points my notes missed) about this idea
       "weak": true,                           // = it has findings or gaps (except cannot_verify)
       "level_reset": null,                    // date: the plugin ignores difficulty history before it
+      "checklist": {                          // what a full explanation must cover (explain-back)
+        "points": [                           // 2–5, ids p1, p2, … in order
+          { "id": "p1", "text": "A directory's size is the sum of its children's sizes", "cite": "p.32" },
+          { "id": "p2", "text": "Each child works out its own size, so nested directories need no special code", "cite": "p.33" }
+        ],
+        "definition_conditions": [],          // point ids that are conditions of a formal definition: all must be stated
+        "misconceptions": ["The directory has to check whether each child is a file or a directory"]   // 1–2
+      },
       "versions": [
         {
           "id": "SOFT2201_w04_c03_v3",
@@ -70,6 +80,7 @@ When `code.run` is true (shown code) or `verify` is set (hidden code), the valid
 - **Links:** a `link` names a heading that exists on the study page.
 - **Weak:** every audit finding (except `cannot_verify`) and every gap is listed by an active concept; `weak` is true exactly when a concept lists any.
 - **Versions per active concept:** lecture ≥1 easy, ≥1 medium, ≥1 hard; weak ≥2 easy, ≥1 medium, ≥1 hard; tutorial ≥1 medium, ≥1 hard and only `solve`/`debug`.
+- **Checklist per active concept:** 2–5 different points with ids `p1…` in order, each citing the concept's own slides (or its tutorial question); `definition_conditions` names its own points; 1–2 misconceptions; no mention of slides, notes, lectures or tutorials in the text.
 - **Mix:** at least half of the bank's active versions are `solve` or `debug`.
 - **No recall questions:** a stem may not ask for a term or name, a slide's statement or wording, or mention notes.
 - **Self-contained:** every named thing a stem uses (a language like `L_Diag`, a call like `size()`, a class like `InsertCommand`) is defined in the version's `context` or `code`; neither stem nor context may lean on another question or the slides' example ("continuing", "the same app", "the second proof", "the rule of thumb").

@@ -9,7 +9,10 @@ import {
   normalizePath,
 } from "obsidian";
 
-// ---------- bank format (quiz_bank.json v0.2, written by build-quiz) ----------
+// ---------- bank format (quiz_bank.json, written by build-quiz) ----------
+
+/** v0.3 only adds explain-back checklists, which the plugin ignores. */
+const SCHEMA_VERSIONS = ["0.2", "0.3"];
 
 interface Option { text: string; correct: boolean; why: string; output?: string }
 interface Version {
@@ -99,7 +102,7 @@ export default class AureliusQuiz extends Plugin {
     for (const file of listing.files.filter((f) => f.endsWith(".json")).sort()) {
       try {
         const bank = JSON.parse(await adapter.read(file)) as Bank;
-        if (bank.schema_version !== "0.2") problems.push(`${file}: schema ${bank.schema_version}, expected 0.2 (rebuild it with build-quiz)`);
+        if (!SCHEMA_VERSIONS.includes(bank.schema_version)) problems.push(`${file}: schema ${bank.schema_version}, expected ${SCHEMA_VERSIONS.join(" or ")} (rebuild it with build-quiz)`);
         else if (bank.course !== course) problems.push(`${file}: course ${bank.course}, not ${course}`);
         else banks.push(bank);
       } catch (e) {
