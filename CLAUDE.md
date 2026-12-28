@@ -70,6 +70,7 @@ The files in the lecture folder are the progress record. Nothing is remembered b
 | Audit done, no `<COURSE>_w<NN>.md`, or the page is older than the latest audit | **Final notes** (final-notes) |
 | Page rendered but not yet in the vault, or newer than the vault copy | **Publish** (below) |
 | Page published, no `quiz_bank.json`, or the page is newer than the bank | **Quiz bank** (build-quiz), then publish the bank |
+| Bank's `schema_version` is older than build-quiz's current one | **Upgrade the bank** (below), then publish the bank |
 | Bank up to date, but a tutorial in `tutorials\` is newer than it | **Quiz bank** for the tutorial only: no re-audit, no republish of the page |
 | Everything up to date | Say so, and link the vault page |
 
@@ -92,6 +93,8 @@ The design is in `docs\quiz_design.md`. The skill is build-quiz; it works in the
 3. **Review page:** if `<vault root>\<COURSE>\review.md` doesn't exist, create it from build-quiz's template. Never change an existing one.
 4. **Report:** `quiz bank: N kept, N updated, N new, N retired`, and the number of tutorial concepts if any.
 - **"Refresh COMP2022 quizzes"** (or one week): build-quiz's refresh mode, then publish the bank again.
+- **Older bank format:** when I run a week whose bank has an older `schema_version`, add only what the new format is missing (`bank_status.py` lists it). Keep every existing question, concept id and version id.
+- **After a change to build-quiz:** if the change raises the schema version, list the weeks whose bank is still on an older one, and let me choose which to upgrade. Never upgrade them unasked.
 
 ## Explain-back
 
