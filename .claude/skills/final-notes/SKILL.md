@@ -90,6 +90,9 @@ Writing rules (from no-ai-slop), for the summary, title and captions:
 - Active voice, direct verbs ("decides", not "makes a decision").
 - Never say something is important, key or crucial; show why it matters.
 - No "This isn't X, it's Y". State Y.
+- Name the relation: "the Invoker calls `execute()` on the Command", not "is linked to" or "is associated with" it. If the sources don't say how two things relate, don't invent it.
+- List as many items as the sources give. Never pad to three.
+- Don't answer objections nobody raised ("to be clear, this doesn't mean…").
 - None of: delve, leverage, utilize, robust, streamline, facilitate, foster, paramount, intricate, multifaceted, it's worth noting, at its core. The script rejects them.
 
 Sentence rules (Simplified Technical English at about 80%), for the summary and captions:

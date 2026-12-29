@@ -41,6 +41,7 @@ Write the teaching in Simplified Technical English at about 80%:
 - About 25 words at most (20 for an instruction). A few over is fine.
 - Active voice and simple tenses.
 - The plain, common word. One term per thing: don't swap in a synonym.
+- Name the relation: "the Invoker calls `execute()` on the Command", not "is linked to" it.
 - "may" and "should" only for real uncertainty or advice.
 - No semicolons. Contractions are fine.
 
