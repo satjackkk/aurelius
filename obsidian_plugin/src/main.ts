@@ -8,6 +8,7 @@ import {
   Setting,
   normalizePath,
 } from "obsidian";
+import { History, pickVersion, readHistory } from "./rotation";
 
 // ---------- bank format (quiz_bank.json, written by build-quiz) ----------
 
@@ -88,6 +89,18 @@ export default class AureliusQuiz extends Plugin {
     const line = JSON.stringify(entry) + "\n";
     if (await adapter.exists(path)) await adapter.append(path, line);
     else await adapter.write(path, line);
+  }
+
+  /** How often and when each version was answered. An unreadable log only turns rotation off. */
+  async loadHistory(): Promise<History> {
+    const adapter = this.app.vault.adapter;
+    const path = this.logPath();
+    try {
+      return readHistory((await adapter.exists(path)) ? await adapter.read(path) : "");
+    } catch (e) {
+      console.error("Aurelius quiz: can't read the answer log", e);
+      return new Map();
+    }
   }
 
   /** Banks for a course: <folder of the review note>/quiz_bank/*.json */
@@ -175,7 +188,7 @@ class ReviewView extends MarkdownRenderChild {
 
     screen.createEl("p", {
       cls: "aq-muted",
-      text: "Practice run: every concept once, in random order. Spaced scheduling comes in the next version.",
+      text: "Practice run: every concept once, in random order, with the question you've answered least.",
     });
 
     if (!concepts.length) {
@@ -183,16 +196,20 @@ class ReviewView extends MarkdownRenderChild {
       return;
     }
     const start = screen.createEl("button", { text: `Start (${concepts.length})`, cls: "mod-cta" });
-    start.onclick = () => this.startSession();
+    start.onclick = () => {
+      start.disabled = true;
+      void this.startSession();
+    };
   }
 
   // ----- session -----
 
-  private startSession() {
+  private async startSession() {
+    const history = await this.plugin.loadHistory();
     this.items = shuffle(
       this.selectedBanks().flatMap((bank) =>
         this.activeConcepts(bank).map((concept) => {
-          const version = pickVersion(concept);
+          const version = pickVersion(concept.versions, history);
           return { bank, concept, version, order: shuffle(version.options.map((_, i) => i)) };
         }),
       ),
@@ -393,14 +410,6 @@ function parseBlock(source: string): BlockOptions {
     if (m[1] === "week") opts.week = m[2].toLowerCase() || null;
   }
   return opts;
-}
-
-/** Step 2: prefer a medium version; difficulty tracking arrives with scheduling. */
-function pickVersion(concept: Concept): Version {
-  const active = concept.versions.filter((v) => v.status === "active");
-  const medium = active.filter((v) => v.level === "medium");
-  const pool = medium.length ? medium : active;
-  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function pageLink(bank: Bank, concept: Concept): string | null {

@@ -72,7 +72,7 @@ The published page goes to `<vault>\<COURSE>\w<NN>_<topic>.md`, its images to `<
 
 Each published week gets a quiz bank: multiple-choice questions on its concepts, written from the study page and the audit (including your own past mistakes as wrong options), and from any tutorials. An Obsidian plugin (being built) runs them as adaptive, spaced-repetition reviews from each course's `review.md`, and logs every answer to `Aurelius\log\answers.jsonl`. Reviewing costs no tokens; only building and refreshing banks does. Full design: `docs\quiz_design.md`.
 
-**Plugin status:** version 0.2.1 (reads v0.2 and v0.3 banks) runs a practice session (every concept once, random order) with confidence, feedback, source links and the answer log. Spaced scheduling, difficulty and flag/undo come next.
+**Plugin status:** version 0.2.2 (reads v0.2 and v0.3 banks) runs a practice session (every concept once, random order, asking the version answered least often) with confidence, feedback, source links and the answer log. Spaced scheduling, difficulty and flag/undo come next.
 
 **Plugin setup (once):**
 ```powershell

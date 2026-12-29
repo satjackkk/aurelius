@@ -1,6 +1,6 @@
 {
   "name": "aurelius-quiz",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Aurelius quiz: adaptive MCQ reviews from Aurelius quiz banks",
   "scripts": {

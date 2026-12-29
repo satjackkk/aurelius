@@ -124,7 +124,7 @@ The run report adds `quiz bank: N kept, N updated, N new, N retired`.
 ## Build order
 
 1. Bank format, `build-quiz` and `validate_bank.py`; test on COMP2022 w12 and SOFT2201 w04.
-2. Plugin: run a quiz, write the log.
+2. Plugin: run a quiz, write the log. Until step 3, each concept asks its least-answered version (ties: longest ago, then medium, easy, hard).
 3. FSRS, review pages, difficulty, practise mode, flag and undo.
 4. Refresh loop (`refresh_summary.py`), tutorial notice.
 5. Weak-spots dashboard, exam mode.
