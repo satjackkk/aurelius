@@ -31,7 +31,7 @@ It stops once, for you to check the transcription. Everything after that runs wi
 1. **Add the files** to the week's input folder:
 
    ```
-   OneDrive - The University of Sydney (Students)\aurelius_access\
+   C:\Users\Admin\Documents\aurelius_access\
    └── <COURSE>\
        └── w<NN>\
            ├── notes\       your iPad notes PDF(s): required
@@ -107,7 +107,7 @@ Aurelius is a set of instructions that Claude follows, plus scripts that check i
 
 | What | Where | On GitHub? |
 |---|---|---|
-| Inputs (Aurelius never changes these) | `aurelius_access\<COURSE>\w<NN>\` in the uni OneDrive | No |
+| Inputs (Aurelius never changes these) | `aurelius_access\<COURSE>\w<NN>\` in `Documents` on this PC | No |
 | Working files | `data\<COURSE>\w<NN>\` in this repo | No |
 | Study page | `<vault root>\<COURSE>\w<NN>_<topic>.md` | No |
 | Replaced pages | `<vault root>\<COURSE>\archive\`, with the date | No |
@@ -116,7 +116,7 @@ Aurelius is a set of instructions that Claude follows, plus scripts that check i
 | Installed plugin | `Obsidian Vault\.obsidian\plugins\aurelius-quiz\` | Source only |
 | Instructions, skills, plugin source | this repo | Yes |
 
-**GitHub only backs up the code.** The vault, the quiz log and `data\` need a backup of their own, which isn't set up yet.
+**GitHub only backs up the code.** The inputs, the vault, the quiz log and `data\` need a backup of their own, which isn't set up yet.
 
 Names Aurelius writes are lowercase with underscores, except the course code. Weeks have two digits (`w04`).
 
@@ -195,7 +195,7 @@ The remote is the private repo `satjackkk/aurelius` on the personal GitHub accou
 | Problem | Likely cause |
 |---|---|
 | "Folder doesn't exist" | A typo, or the week isn't at `aurelius_access\<COURSE>\w<NN>\` |
-| A file you uploaded isn't found | OneDrive hasn't synced it to this PC yet |
+| A file you added isn't found | It's in the old OneDrive folder, or not in `notes\`, `resources\` or `tutorials\` |
 | It starts transcribing a week you've already done | `data\<COURSE>\w<NN>\` was moved or deleted |
 | The quiz block shows as plain text | The plugin is off |
 | A plugin change doesn't show | The plugin needs switching off and on in Obsidian |

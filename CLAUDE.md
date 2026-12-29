@@ -14,7 +14,7 @@ transcribe → audit → final notes → publish to the vault → quiz bank.
 
 | What | Where | Access |
 |---|---|---|
-| Inputs | `C:\Users\Admin\OneDrive - The University of Sydney (Students)\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
+| Inputs | `C:\Users\Admin\Documents\aurelius_access\<COURSE>\w<NN>\` | **read only**, never write, move or rename anything here |
 | Outputs | `data\<COURSE>\w<NN>\` in this repo (the skills' "lecture folder") | read/write; ignored by git, never pushed |
 | Obsidian vault | `<vault root>\<COURSE>\` (see Mode) | write only the published page, its attachments and archive, the course's `review.md` and `quiz_bank\` |
 | Quiz log | `<vault root>\Aurelius\log\answers.jsonl` | append only, never edit: the quiz plugin adds `answer` lines; Aurelius adds `explain` lines, only through explain-back's `log_explain.py` |
