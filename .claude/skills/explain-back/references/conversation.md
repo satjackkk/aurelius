@@ -36,4 +36,12 @@ Aim at one gap, without naming it. Pick up the user's own words.
 
 A few plain sentences on the missing points only, with one small concrete example, starting from what they already had right. Then: "Now tell me the whole thing from the top, in your own words."
 
+Write the teaching in Simplified Technical English at about 80%:
+- One idea per sentence. Two facts joined by "and" or "because" are fine.
+- About 25 words at most (20 for an instruction). A few over is fine.
+- Active voice and simple tenses.
+- The plain, common word. One term per thing: don't swap in a synonym.
+- "may" and "should" only for real uncertainty or advice.
+- No semicolons. Contractions are fine.
+
 If their scratch explanation just repeats your sentences, ask for their own example or a small twist before accepting it.

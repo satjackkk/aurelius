@@ -92,6 +92,14 @@ Writing rules (from no-ai-slop), for the summary, title and captions:
 - No "This isn't X, it's Y". State Y.
 - None of: delve, leverage, utilize, robust, streamline, facilitate, foster, paramount, intricate, multifaceted, it's worth noting, at its core. The script rejects them.
 
+Sentence rules (Simplified Technical English at about 80%), for the summary and captions:
+- One idea per sentence. Two facts joined by "and" or "because" are fine.
+- About 25 words at most (20 for an instruction). A few over is fine. A code name or a number with its unit counts as one word.
+- Simple tenses: present, past, "will".
+- The plain, common word. One term per thing: don't swap in a synonym.
+- "may" and "should" only for real uncertainty or advice.
+- No semicolons.
+
 ## Step 7: render, check, report
 
 ```
