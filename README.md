@@ -1,133 +1,208 @@
 # Aurelius
 
-Aurelius turns one week of handwritten lecture notes into a checked study page in Obsidian:
-
-**transcribe → audit → final notes → publish → quiz bank**
+Aurelius turns one week of handwritten lecture notes into a checked study page in Obsidian, then quizzes you on it.
 
 It runs in the Claude desktop app (Code tab) with this folder open. You start every run yourself; nothing runs on a schedule.
 
-## Quick start
+- **[Part 1: Using Aurelius](#part-1-using-aurelius)**: how to run a week and revise from it.
+- **[Part 2: Running and changing it](#part-2-running-and-changing-it)**: how it's built, and what to edit when something needs to change.
 
-1. Put the week's files in the input folder (below).
-2. In the Code tab, type the course and week:
-   > SOFT2201 w04
-3. Aurelius transcribes your notes, then **pauses**. Check `notes_review.md`, tell it about any misread words, then say **continue**.
-4. It audits, builds the page and publishes it to the vault, builds the week's quiz bank, then reports the counts and where the page went.
+# Part 1: Using Aurelius
 
-## Inputs (read only)
+## The flow
 
+```mermaid
+flowchart TD
+    A[Your notes and slides] --> B[Transcribe]
+    B --> C{{You check for misreads}}
+    C --> D[Audit against the slides]
+    D --> E[Build the study page]
+    E --> F[Publish to Obsidian]
+    F --> G[Build the quiz bank]
+    T[Tutorials, optional] --> G
+    G --> H[Quiz in Obsidian]
+    G --> I[Explain-back in the Code tab]
 ```
-OneDrive - The University of Sydney (Students)\aurelius_access\
-└── <COURSE>\
-    └── w<NN>\
-        ├── notes\       your iPad notes PDF(s)
-        ├── resources\   Canvas downloads: slides PDF(s), transcript (optional)
-        └── tutorials\   tutorial sheets, with solutions if you have them (optional, quiz only)
-```
 
-- A tutorial goes in the week of the lecture it practises, not the week it was held.
+It stops once, for you to check the transcription. Everything after that runs without stopping.
 
-- At least one notes PDF and one slides PDF are needed; a transcript is optional.
-- A week with two lectures (4A, 4B): put both slides PDFs (and both notes PDFs, if separate) in the same week folder. It becomes one page.
-- Aurelius never changes, moves or renames anything here.
+## Run a week
+
+1. **Add the files** to the week's input folder:
+
+   ```
+   OneDrive - The University of Sydney (Students)\aurelius_access\
+   └── <COURSE>\
+       └── w<NN>\
+           ├── notes\       your iPad notes PDF(s): required
+           ├── resources\   slides PDF(s): required; transcript: optional
+           └── tutorials\   tutorial sheets, with solutions if you have them: optional
+   ```
+
+2. **Type the course and week** in the Code tab: `SOFT2201 w04`
+3. **Check the transcription** when it pauses. Open `notes_review.md`, tell it about any misread words, then type `continue`.
+4. **Read the page** in Obsidian. Aurelius reports what it found and where the page went.
+
+Good to know:
+
+- **Two lectures in a week (4A, 4B):** put all the PDFs in the same week folder. They become one page.
+- **Tutorials** go in the week of the lecture they practise, not the week they were held. They're only used for quizzes. You can add one later: type the course and week again and only the tutorial questions are added.
+- **Your notes are never rewritten.** A wrong note stays on the page, struck through, with the correction from the slides under it.
+- **You can stop at any point.** Type the course and week again and it carries on from there.
+
+## Revise
+
+| | Quiz | Explain-back |
+|---|---|---|
+| **Where** | Obsidian: open `<COURSE>\review.md`, press **Start** | Code tab: type `explain COMP2022` |
+| **What you do** | Answer multiple-choice questions and say how sure you are | Explain a concept in your own words, typed or dictated |
+| **What it does** | Shows why each option is right or wrong | Asks up to 3 follow-ups, then teaches what's missing and has you explain it again |
+| **Which concepts** | All of them, in random order, using the question you've answered least | Weak ones first |
+| **Claude usage** | None | Yes |
+
+Questions come from the **slides and tutorials** and test understanding and problem-solving, not memory of your notes. Your notes' mistakes only decide which concepts count as weak, and can become wrong options. An **agent-solved** badge means Claude worked the answer out itself, so check it if it looks wrong.
+
+During explain-back you can say `teach me`, `skip`, `keep going` or `stop`.
 
 ## What you can say
 
 | You say | What happens |
 |---|---|
-| `SOFT2201 w04` | Runs (or resumes) the whole pipeline for that week |
-| `continue` | Carries on after the transcription pause |
-| `claim-12 says "method", not "methods"` | Fixes a misread, then re-audits and rebuilds the page |
-| `just audit COMP2022 w11` | Runs only that one step |
-| `move claim-8 under "Structure"` | Changes the page layout and re-renders it |
+| `SOFT2201 w04` | Runs or resumes the whole week |
+| `continue` | Carries on after the transcription check |
+| `claim-12 says "method", not "methods"` | Fixes a misread, then redoes the audit and page |
+| `just audit COMP2022 w11` | Runs only that step |
+| `move claim-8 under "Structure"` | Changes the page layout |
 | `add an example for the Command pattern` | Adds a short code example, marked as agent-generated |
-| `explain COMP2022` | You explain about 5 concepts from the course; Claude asks follow-ups until you've got them |
-| `explain COMP2022 w12` | The same, for one week |
-| `explain decidability` | The same, for one concept |
-| `add checklists to SOFT2201 w04` | Prepares an older quiz bank for explaining |
-| `refresh COMP2022 quizzes` | Adds question versions for the concepts you keep missing |
+| `explain COMP2022` | Explain-back on the whole course |
+| `explain COMP2022 w12` | Explain-back on one week |
+| `explain decidability` | Explain-back on one concept |
+| `add checklists to SOFT2201 w04` | Makes an older quiz bank usable for explain-back |
 
-Aurelius only asks you about words it can't read. It never rewrites your notes: wrong notes stay on the page, struck through, with the correction from the slides under them.
+# Part 2: Running and changing it
 
-## Resuming
+## How it's built
 
-The files in the week's output folder are the progress record, so you can stop at any point and come back later: type the course and week again and it carries on from where it stopped. If everything is already done, it says so and links the page.
+Aurelius is a set of instructions that Claude follows, plus scripts that check its work.
 
-Any fix to the notes (a misread, a re-scanned page) makes the audit and page out of date; Aurelius redoes both and republishes.
-
-## Outputs
-
-Working files go to `data\<COURSE>\w<NN>\` in this folder. They're ignored by git and never pushed.
-
-| File | What it is |
+| Piece | Job |
 |---|---|
-| `notes_review.md` | Readable transcription: check this at the pause |
-| `notes.json` | The transcription |
-| `audit.md` / `audit.json` | Incorrect, imprecise and missing points, with slide citations |
-| `<COURSE>_w<NN>.md` | The study page before publishing |
+| `CLAUDE.md` | The rulebook: paths, mode, order of steps, what's off limits. Claude reads it in every session. |
+| `.claude\skills\` | One folder per step. `SKILL.md` says how to do it, `references\` holds file formats, `scripts\` holds the Python that prepares inputs and checks outputs. |
+| `obsidian_plugin\` | The quiz itself. Ordinary TypeScript with no AI. |
+| `docs\` | Why the quiz and explain-back work the way they do. |
 
-The published page goes to `<vault>\<COURSE>\w<NN>_<topic>.md`, its images to `<COURSE>\attachments\w<NN>\`. An older page for the same week is moved to `<COURSE>\archive\` with today's date, never overwritten.
+| Step | Skill | Reads | Writes |
+|---|---|---|---|
+| Transcribe | `transcribe-notes` | notes PDF | `notes.json`, `notes_review.md` |
+| Audit | `audit-notes` | `notes.json`, slides, transcript | `audit.json`, `audit.md`, `slides_index\` |
+| Final notes | `final-notes` | `notes.json`, latest audit | `final.json`, `<COURSE>_w<NN>.md`, `attachments\` |
+| Publish | rules in `CLAUDE.md` | the page | the vault |
+| Quiz bank | `build-quiz` | slide text, tutorials, audit, page headings | `quiz_bank.json` |
+| Explain-back | `explain-back` | published banks, slide text, quiz log | lines in the quiz log |
 
-## Quizzes
+**The files are the progress record.** Aurelius works out the next step from which files exist in `data\<COURSE>\w<NN>\` and which are newer. That's why fixing a misread makes the audit and page out of date, and why moving or deleting those files makes it redo work.
 
-Each published week gets a quiz bank: multiple-choice questions on its concepts, written from the study page and the audit (including your own past mistakes as wrong options), and from any tutorials. An Obsidian plugin (being built) runs them as adaptive, spaced-repetition reviews from each course's `review.md`, and logs every answer to `Aurelius\log\answers.jsonl`. Reviewing costs no tokens; only building and refreshing banks does. Full design: `docs\quiz_design.md`.
+## Where things live
 
-**Plugin status:** version 0.2.2 (reads v0.2 and v0.3 banks) runs a practice session (every concept once, random order, asking the version answered least often) with confidence, feedback, source links and the answer log. Spaced scheduling, difficulty and flag/undo come next.
+| What | Where | On GitHub? |
+|---|---|---|
+| Inputs (Aurelius never changes these) | `aurelius_access\<COURSE>\w<NN>\` in the uni OneDrive | No |
+| Working files | `data\<COURSE>\w<NN>\` in this repo | No |
+| Study page | `<vault root>\<COURSE>\w<NN>_<topic>.md` | No |
+| Replaced pages | `<vault root>\<COURSE>\archive\`, with the date | No |
+| Published quiz bank | `<vault root>\<COURSE>\quiz_bank\w<NN>.json` | No |
+| Quiz and explain-back results | `<vault root>\Aurelius\log\answers.jsonl` | No |
+| Installed plugin | `Obsidian Vault\.obsidian\plugins\aurelius-quiz\` | Source only |
+| Instructions, skills, plugin source | this repo | Yes |
 
-**Plugin setup (once):**
+**GitHub only backs up the code.** The vault, the quiz log and `data\` need a backup of their own, which isn't set up yet.
+
+Names Aurelius writes are lowercase with underscores, except the course code. Weeks have two digits (`w04`).
+
+## If you want to change something
+
+| To change | Edit | Then |
+|---|---|---|
+| Folder paths, step order, when it pauses | `CLAUDE.md` | Check `.claude\settings.json` too if a path changed: it holds the folder permissions |
+| How a step behaves | That skill's `SKILL.md` | Try it on one week |
+| What a step's output file contains | The skill's `references\` and its validator in `scripts\` | Change both together, or the validator rejects the new format |
+| Question style | `build-quiz\SKILL.md` | Only new questions change; existing banks stay as they are |
+| Quiz bank format | `bank_schema.md`, `SCHEMA_VERSION` in `bank_lib.py`, `validate_bank.py`, and `SCHEMA_VERSIONS` in the plugin's `main.ts` | Keep the old version in the plugin's list, or older banks stop loading |
+| Explain-back tone or rules | `explain-back\SKILL.md` and `references\conversation.md` | Try one concept |
+| What's on the quiz screen | `obsidian_plugin\src\main.ts`, `styles.css` | Deploy (below) |
+| Which question gets asked | `obsidian_plugin\src\rotation.ts` | Deploy (below) |
+
+You can also ask Aurelius to make the change. Commit afterwards, so git keeps the history.
+
+**Don't break these:**
+
+- **Never edit `answers.jsonl`.** It's the only record of your results, and it's only ever added to.
+- **Never reuse or renumber concept and question ids.** The log refers to them.
+- **Never rewrite a question you've answered.** Retire it and add a new one. The validator checks this when it's given the previous bank and the log.
+
+## Check a quiz bank
+
+After changing a bank or the `build-quiz` skill, from the repo root:
+
 ```powershell
-cd obsidian_plugin
-npm install
-npm run deploy
+.venv\Scripts\python .claude\skills\build-quiz\scripts\validate_bank.py data\COMP2022\w12
 ```
-Then in Obsidian: Settings → Community plugins → turn them on → enable **Aurelius quiz**. Its setting "Vault root" is `Test` in test mode and empty when live. After a code change, `npm run deploy` again and reload the plugin.
 
-## Explaining concepts
-
-The other way to test yourself, here in the Code tab rather than Obsidian. Start a new chat, type `explain COMP2022`, and explain what Claude asks about, typed or dictated. It asks up to 3 follow-ups per concept, then teaches what's missing and has you explain it again. Say `teach me`, `skip`, `keep going` or `stop` at any time.
-
-It starts with the concepts your notes got wrong, and ends with a summary of what to reread. Each explanation is judged against a fixed checklist in the week's quiz bank, and results go in the same log as the quiz. It uses your normal Claude usage. Full design: `docs\explain_design.md`.
-
-## Test mode
-
-`CLAUDE.md` says `mode: test`, so pages go to `Obsidian Vault\Test\` and your real course folders aren't touched. To go live, tell Aurelius "Aurelius is live"; it switches the vault root and commits the change.
-
-## Naming
-
-Everything Aurelius writes is lowercase with underscores; only the course code is uppercase. Weeks are two digits (`w04`). Citations read `4A p.12`.
-
-## Setup (once per PC)
+It should end with `0 errors`. To see what a week's bank still needs:
 
 ```powershell
-py -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python .claude\skills\build-quiz\scripts\bank_status.py data\COMP2022\w12
 ```
 
-`.claude\settings.json` sets `PYTHONUTF8=1` and the folder permissions. Keep it.
+## Setup on a new PC
 
-## Repo layout
+1. **Python packages**, from the repo root:
 
-```
-aurelius\
-├── CLAUDE.md          the agent's instructions (paths, rules, pipeline)
-├── README.md          this file
-├── .claude\
-│   ├── settings.json  permissions; every git push asks for approval
-│   └── skills\        transcribe-notes, audit-notes, final-notes, build-quiz, explain-back
-├── docs\              design notes (quiz_design.md, explain_design.md)
-├── obsidian_plugin\   the Aurelius quiz plugin (TypeScript)
-├── requirements.txt   Python packages (PyMuPDF)
-└── data\              outputs (ignored by git)
-```
+   ```powershell
+   py -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   ```
 
-To change how a step works, edit its skill in `.claude\skills\` and commit. The tag `pre-refactor` marks the skills before the script restructure.
+2. **Quiz plugin** (needs Node.js):
+
+   ```powershell
+   cd obsidian_plugin
+   npm install
+   npm run deploy
+   ```
+
+3. **In Obsidian:** Settings → Community plugins → turn them on → enable **Aurelius quiz**.
+4. **If your Windows username or folders differ,** update the paths in `CLAUDE.md`, `.claude\settings.json` and `obsidian_plugin\deploy.mjs`.
+
+After any plugin change, run `npm run deploy` again and switch the plugin off and on in Obsidian.
+
+## Test mode and going live
+
+`CLAUDE.md` has a `mode:` line. In **test** mode the vault root is `Obsidian Vault\Test\`, so your real course folders aren't touched. To go live:
+
+1. Tell Aurelius "Aurelius is live". It changes the mode and commits.
+2. In Obsidian, clear the plugin's **Vault root** setting (it's `Test` in test mode).
+
+Live starts with a fresh quiz log; test results stay in `Test\`.
 
 ## Git
 
-- Remote: the private repo `satjackkk/aurelius` on the personal GitHub account.
-- Aurelius asks before every push and says which commits will go up.
-- `data\` and anything from your notes stay off GitHub.
+The remote is the private repo `satjackkk/aurelius` on the personal GitHub account. Aurelius asks before every push and says which commits will go up. The tag `pre-refactor` marks the skills before their scripts were restructured.
 
-## Planned
+## If something goes wrong
 
-The Obsidian quiz plugin, cheatsheet summariser, vault backup to Google Drive, cloud runs.
+| Problem | Likely cause |
+|---|---|
+| "Folder doesn't exist" | A typo, or the week isn't at `aurelius_access\<COURSE>\w<NN>\` |
+| A file you uploaded isn't found | OneDrive hasn't synced it to this PC yet |
+| It starts transcribing a week you've already done | `data\<COURSE>\w<NN>\` was moved or deleted |
+| The quiz block shows as plain text | The plugin is off |
+| A plugin change doesn't show | The plugin needs switching off and on in Obsidian |
+| The review page says a bank has the wrong schema | The bank's format isn't in the plugin's `SCHEMA_VERSIONS` |
+| A week can't be used for explain-back | Its bank has no checklists: `add checklists to <COURSE> w<NN>` |
+
+## Not built yet
+
+- **Quiz:** spaced scheduling, difficulty that adapts, flag and undo, `refresh COMP2022 quizzes` (new questions for concepts you keep missing), new-tutorial notices in Obsidian, a weak-spots dashboard and exam mode. Build order: `docs\quiz_design.md`.
+- **Aurelius:** cheatsheet summariser, vault backup to Google Drive, cloud runs.
