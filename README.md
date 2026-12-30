@@ -1,32 +1,80 @@
 # Aurelius
 
-Aurelius turns one week of handwritten lecture notes into a checked study page in Obsidian, then quizzes you on it.
+Aurelius turns a week of handwritten lecture notes into a checked study page in Obsidian, then quizzes me on it.
 
-It runs in the Claude desktop app (Code tab) with this folder open. You start every run yourself; nothing runs on a schedule.
+I'm a computer science student at the University of Sydney. I built it because I wasn't sure if my notes were accurate, or if I understood the content correctly. I also wanted one place for all my notes, to make revising for final exams easier.
+
+Aurelius isn't a shortcut to faster learning. I still write the notes myself. The audit checks that they're accurate, and the quizzes check that I understand them. The idea comes from the principles in the book *Make It Stick* (Brown et al., 2014).
+
+![Audit summary at the top of a study page](docs/images/study_page_summary.png)
+
+![Review page in Obsidian](docs/images/review.png)
+
+## What it does
+
+1. **Transcribes** handwritten iPad notes word for word, fixing only plain typos.
+2. **Audits** them against the lecture slides, with a citation for every correction.
+3. **Builds a study page** that keeps my own words, with corrections underneath.
+4. **Writes a quiz bank** that tests understanding and problem-solving.
+5. **Runs explain-back sessions.** I explain a concept and Claude asks up to 3 follow-ups. Then it teaches me anything I still missed.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Notes and slides] --> B[Transcribe]
+    B --> C{{I check for misreads}}
+    C --> D[Audit]
+    D --> E[Study page]
+    E --> F[Quiz bank]
+    F --> G[Quiz in Obsidian]
+    F --> H[Explain-back]
+```
+
+Claude does the reading and writing. Ordinary code checks its output and runs the quiz.
+
+| Part | Built with |
+|---|---|
+| Pipeline steps | Claude Code skills |
+| PDF extraction, validators, page rendering | Python, PyMuPDF |
+| Quiz plugin | TypeScript, Obsidian API |
+
+## Design decisions
+
+- **Code checks the AI's output.** Python validators catch problems such as missing notes or citations to slides that don't exist.
+- **The validator runs code answers.** When a quiz question asks what a Python program prints, it runs the program and compares the result.
+- **The study page keeps my mistakes visible.** A wrong note stays on the page, struck through, with the correction below it.
+- **The files record the progress.** Each run checks which files exist and which are newer, then starts at the next step. I can stop and resume at any point.
+- **The quiz uses no AI.** The plugin picks and grades questions in plain code, so a quiz costs no Claude usage.
+
+More detail: [quiz design](docs/quiz_design.md) and [explain-back design](docs/explain_design.md).
+
+## Status
+
+The full pipeline, the quiz and explain-back work. I've designed spaced repetition, adaptive difficulty and exam mode, but I haven't built them yet.
+
+This is a personal tool, set up for my own Windows folders. The repo doesn't include lecture slides, my notes or the generated quizzes.
+
+I designed and built it with [Claude Code](https://claude.com/claude-code).
+
+## Reference
+
+Brown, P. C., Roediger, H. L., III, & McDaniel, M. A. (2014). *Make it stick: The science of successful learning*. Belknap Press of Harvard University Press.
+
+---
+
+# User guide
+
+Aurelius runs in the Claude desktop app (Code tab) with this folder open. You start every run yourself. Nothing runs on a schedule.
 
 - **[Part 1: Using Aurelius](#part-1-using-aurelius)**: how to run a week and revise from it.
 - **[Part 2: Running and changing it](#part-2-running-and-changing-it)**: how it's built, and what to edit when something needs to change.
 
 # Part 1: Using Aurelius
 
-## The flow
-
-```mermaid
-flowchart TD
-    A[Your notes and slides] --> B[Transcribe]
-    B --> C{{You check for misreads}}
-    C --> D[Audit against the slides]
-    D --> E[Build the study page]
-    E --> F[Publish to Obsidian]
-    F --> G[Build the quiz bank]
-    T[Tutorials, optional] --> G
-    G --> H[Quiz in Obsidian]
-    G --> I[Explain-back in the Code tab]
-```
+## Run a week
 
 It stops once, for you to check the transcription. Everything after that runs without stopping.
-
-## Run a week
 
 1. **Add the files** to the week's input folder:
 
@@ -188,7 +236,7 @@ Live starts with a fresh quiz log; test results stay in `Test\`.
 
 ## Git
 
-The remote is the private repo `satjackkk/aurelius` on the personal GitHub account. Aurelius asks before every push and says which commits will go up. The tag `pre-refactor` marks the skills before their scripts were restructured.
+The remote is the repo `satjackkk/aurelius` on the personal GitHub account. Aurelius asks before every push and says which commits will go up. The tag `pre-refactor` marks the skills before their scripts were restructured.
 
 ## If something goes wrong
 
